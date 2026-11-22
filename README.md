@@ -158,3 +158,7 @@ Waycode's Founding 100 brought together builders and their projects, recognising
 This recognition highlights SecretShield's work in open-source security tooling and local-first secret detection.
 
 **[Read the announcement →](https://www.waycode.in/articles/founding-100-eight-projects-different-ideas-one-community-of-builders)**
+
+## Project History and Tracking Links
+[Proofline](https://proofline.freebuff.site/p/secretshield)
+[WayCode](https://www.waycode.in/projects/secretshield-local-first-secret-protection-for-developers-o0k9hl)
