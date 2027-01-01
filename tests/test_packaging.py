@@ -1,7 +1,6 @@
 """
-Tests for the v0.13.2 packaging work: version single-sourcing, the build
-driver's helpers, the PyInstaller spec, the Windows installer script, and the
-release workflow.
+Tests for version single-sourcing, the local executable build helpers, the
+PyInstaller spec, the Windows installer script, community CI, and docs.
 
 These need no built binary. They check what can be checked statically or by
 executing pure logic, and they cross-check files that must agree with each
@@ -29,8 +28,8 @@ ROOT = Path(__file__).resolve().parent.parent
 STANDALONE = ROOT / "standalone"
 WINDOWS = STANDALONE / "windows"
 ISS = WINDOWS / "secretshield.iss"
-WORKFLOW = ROOT / ".github" / "workflows" / "release-build.yml"
-USAGE_URL = "https://github.com/Sam3360/secretshield/blob/main/USAGE.md"
+WORKFLOW = ROOT / ".github" / "workflows" / "tests.yml"
+USAGE_URL = "https://github.com/localghosters/secretshield-community/blob/main/USAGE.md"
 
 
 def load(name: str, path: Path):
@@ -163,7 +162,7 @@ def test_asset_names_follow_the_naming_scheme(monkeypatch):
     assert names["windows_installer"] == "secretshield-windows-x64-setup.exe"
     assert names["windows_portable"] == "secretshield-windows-x64-portable.zip"
     assert names["checksums"] == build_tool.CHECKSUM_FILE
-    assert not any(re.search(r"\d+\.\d+\.\d+", n) for n in names.values()), "names are version-less so /latest/download/ links are stable"
+    assert not any(re.search(r"\d+\.\d+\.\d+", n) for n in names.values()), "output filenames are independent of the package version"
     for key, arch in (("macos_arm64", "arm64"), ("macos_x64", "x64"), ("linux_x64", "x64")):
         assert names[key].endswith(arch)
 
@@ -369,10 +368,10 @@ def test_installer_uses_the_project_license_publisher_and_urls():
     assert (WINDOWS / "install-info.txt").is_file() and iss_value("InfoBeforeFile") == "install-info.txt"
     assert '#define AppPublisher "Samarth Chugh (Sam3360)"' in ISS_TEXT
     assert f'#define DocsURL      "{USAGE_URL}"' in ISS_TEXT
-    assert "https://github.com/Sam3360/secretshield" in ISS_TEXT
+    assert "https://github.com/localghosters/secretshield-community" in ISS_TEXT
 
 
-def test_installer_output_name_matches_the_release_asset_name():
+def test_installer_output_name_matches_the_local_build_asset_name():
     default = re.search(r'#define OutputName "([^"]+)"', ISS_TEXT).group(1)
     assert default + ".exe" == build_tool.ASSET_NAMES["windows_installer"]
 
@@ -421,7 +420,7 @@ def test_installer_text_makes_no_unsupported_claims():
     welcome = ISS_TEXT.lower()
     for claim in ("malware", "virus-free", "100% secure", "fully secure", "guarantee", "verified publisher"):
         assert claim not in info and claim not in welcome, claim
-    assert "not code-signed" in info and "does not prove who published" in info
+    assert "not code-signed" in info and "repository does not distribute installers" in info
 
 
 # --- Windows installer: the PATH and version logic, executed (Free Pascal) -----------------------------------
@@ -665,13 +664,6 @@ def test_scripts_read_by_windows_tools_are_pure_ascii():
         assert data.isascii(), f"{path.name} has non-ASCII bytes at {[i for i, b in enumerate(data) if b > 127][:3]}"
 
 
-def test_workflow_runs_the_powershell_scripts_with_pwsh_like_the_rest_of_the_job():
-    code = "\n".join(l for l in WORKFLOW_TEXT.splitlines() if not l.lstrip().startswith("#"))
-    assert "pwsh -NoProfile -File standalone/windows/build-installer.ps1" in code
-    assert "pwsh -NoProfile -File standalone/windows/test-installer.ps1" in code
-    assert re.search(r"(?<![\w-])powershell(\.exe)? -", code) is None
-
-
 def test_lifecycle_script_waits_for_the_self_deleting_uninstaller():
     text = (WINDOWS / "test-installer.ps1").read_text(encoding="utf-8")
     assert "function Wait-Uninstalled" in text and text.count("Wait-Uninstalled $") >= 4
@@ -694,65 +686,22 @@ def test_powershell_test_script_covers_the_whole_lifecycle():
         assert step in text, step
 
 
-# --- Release workflow ------------------------------------------------------------------------------------------------
+# --- Community CI --------------------------------------------------------------------------------------------
 
 
-def test_every_action_is_pinned_to_a_full_commit_sha():
-    uses = re.findall(r"^\s*-?\s*uses:\s*(\S+)", WORKFLOW_TEXT, re.MULTILINE)
-    assert uses
-    for ref in uses:
-        assert re.fullmatch(r"[\w.-]+/[\w.-]+@[0-9a-f]{40}", ref), f"not pinned to a commit SHA: {ref}"
+def test_binary_release_workflow_is_removed():
+    assert not (ROOT / ".github" / "workflows" / "release-build.yml").exists()
 
 
-def test_workflow_triggers_only_on_version_tags_or_by_hand():
-    on = WORKFLOW_TEXT.split("\npermissions:", 1)[0]
-    assert "tags: [\"v*\"]" in on and "workflow_dispatch:" in on
-    assert "pull_request" not in WORKFLOW_TEXT
-    assert not re.search(r"^\s+branches:", on, re.MULTILINE), "a push to a branch must not start a release build"
-
-
-def test_workflow_is_read_only_except_the_one_opt_in_attach_job():
-    assert re.search(r"^permissions:\n  contents: read\n", WORKFLOW_TEXT, re.MULTILINE)
-    assert WORKFLOW_TEXT.count("contents: write") == 1
-    attach = WORKFLOW_TEXT.split("attach-to-release:", 1)[1]
-    assert "contents: write" in attach and "inputs.attach_to_release" in attach
-    assert "github.event_name == 'workflow_dispatch'" in attach and "github.ref_type == 'tag'" in attach
-
-
-def test_workflow_never_overwrites_creates_or_publishes():
-    code = "\n".join(l for l in WORKFLOW_TEXT.splitlines() if not l.lstrip().startswith("#"))
-    assert "--clobber" not in code, "an existing asset must make the upload fail, never be replaced"
-    assert "gh release create" not in WORKFLOW_TEXT and "gh release edit" not in WORKFLOW_TEXT
-    assert "gh release upload" in WORKFLOW_TEXT and "gh release view" in WORKFLOW_TEXT
-    assert "twine upload" not in code
-    assert "pypi" not in code.lower().replace("twine check", ""), "nothing here may touch PyPI"
-
-
-def test_workflow_uses_no_secrets_beyond_the_default_token_and_no_untrusted_input_in_scripts():
-    assert "secrets." not in WORKFLOW_TEXT
-    assert WORKFLOW_TEXT.count("github.token") == 1
-    for run_block in re.findall(r"run: \|\n((?:\s{10,}.*\n)+)", WORKFLOW_TEXT):
-        assert "${{ github.ref_name }}" not in run_block and "${{ github.head_ref }}" not in run_block
-
-
-def test_workflow_checks_out_without_persisting_credentials():
-    assert WORKFLOW_TEXT.count("persist-credentials: false") == WORKFLOW_TEXT.count("actions/checkout@")
-
-
-def test_workflow_builds_tests_and_ships_every_asset():
-    for name in build_tool.ASSET_NAMES.values():
-        stem = name.replace("secretshield-macos-arm64", "secretshield-macos-${{ matrix.arch }}").replace("secretshield-macos-x64", "secretshield-macos-${{ matrix.arch }}")
-        assert name in WORKFLOW_TEXT or stem in WORKFLOW_TEXT or name == "SHA256SUMS.txt", name
-    assert "secretshield-macos-${{ matrix.arch }}" in WORKFLOW_TEXT
-    for needle in ("test_frozen_binary.py", "test-installer.ps1", "build-installer.ps1", "standalone/version.py --tag",
-                   "python -m twine check", "standalone/build.py checksums", "standalone/build.py verify",
-                   "runs-on: windows-2022", "runs-on: ubuntu-22.04", "macos-15", "macos-15-intel"):  # fmt: skip
-        assert needle in WORKFLOW_TEXT, needle
-
-
-def test_workflow_pins_the_installer_toolchain():
-    assert re.search(r'INNO_SETUP_VERSION: "\d+\.\d+\.\d+"', WORKFLOW_TEXT)
-    assert "choco install innosetup --version=" in WORKFLOW_TEXT
+def test_community_ci_runs_tests_and_builds_only_python_distributions():
+    assert "pull_request:" in WORKFLOW_TEXT and "push:" in WORKFLOW_TEXT
+    assert "python -m pytest -q" in WORKFLOW_TEXT
+    assert "python -m build" in WORKFLOW_TEXT
+    assert "python -m pip install dist/*.whl" in WORKFLOW_TEXT
+    assert "secretshield --version" in WORKFLOW_TEXT and "ss --version" in WORKFLOW_TEXT
+    lowered = WORKFLOW_TEXT.lower()
+    for forbidden in ("standalone/build.py", "pyinstaller", "upload-artifact", "gh release upload"):
+        assert forbidden not in lowered, forbidden
 
 
 # --- Repository hygiene ------------------------------------------------------------------------------------------------
@@ -761,7 +710,7 @@ def test_workflow_pins_the_installer_toolchain():
 def test_build_outputs_are_git_ignored():
     ignore = (ROOT / ".gitignore").read_text(encoding="utf-8").splitlines()
     assert "dist/" in ignore and "build/" in ignore
-    result = subprocess.run(["git", "check-ignore", "dist/release/x", "build/standalone/x", "dist/installer-test/x"],
+    result = subprocess.run(["git", "check-ignore", "dist/local-builds/x", "build/standalone/x", "dist/installer-test/x"],
                             cwd=ROOT, capture_output=True, text=True)  # fmt: skip
     if result.returncode in (0, 1):  # in a git checkout
         assert len(result.stdout.split()) == 3
@@ -783,42 +732,61 @@ USAGE_TEXT = (ROOT / "USAGE.md").read_text(encoding="utf-8")
 README_TEXT = (ROOT / "README.md").read_text(encoding="utf-8")
 
 
-def test_usage_documents_every_release_asset_by_its_real_name():
-    for name in build_tool.ASSET_NAMES.values():
-        assert f"`{name}`" in USAGE_TEXT, name
+def test_usage_documents_local_build_outputs_without_download_instructions():
+    assert "`dist/standalone/`" in USAGE_TEXT
+    assert "`dist/local-builds/`" in USAGE_TEXT
+    assert "generated locally" in USAGE_TEXT
+    for forbidden in ("releases/latest/download", "secretshield-windows-x64-setup.exe",
+                      "pip install secretshield", "pipx install secretshield"):
+        assert forbidden not in USAGE_TEXT, forbidden
 
 
-def test_readme_leads_with_the_windows_installer_and_links_the_guide():
-    assert build_tool.ASSET_NAMES["windows_installer"] in README_TEXT
-    assert "https://github.com/Sam3360/secretshield/blob/main/USAGE.md#installation" in README_TEXT
-    assert "https://github.com/Sam3360/secretshield/releases/latest" in README_TEXT
-    assert README_TEXT.index("secretshield-windows-x64-setup.exe") < README_TEXT.index("pip install secretshield")
-    assert "not code-signed" in README_TEXT
+def test_readme_establishes_community_identity_and_source_build_model():
+    assert "# SecretShield Community Edition" in README_TEXT
+    assert "SecretShield, built by the community, for the community." in README_TEXT
+    assert "python -m build" in README_TEXT
+    assert "dist/<generated-wheel-file>.whl" in README_TEXT
+    assert "does not distribute or publish prebuilt standalone executables" in " ".join(README_TEXT.split())
+    assert "published PyPI package" in README_TEXT
+    assert "CONTRIBUTING.md" in README_TEXT
 
 
-def test_install_guide_covers_every_required_topic():
-    for needle in ("### Windows: installer (recommended)", "### Windows: portable zip", "### Linux and macOS: single-file binary",
-                   "### pip (Python developers)", "**Upgrading:**", "**Uninstalling:**", "### Check a download",
-                   "### Operating-system security warnings", "### Troubleshooting", "### What the standalone build can't do",
-                   "Get-FileHash", "sha256sum", "SmartScreen", "Gatekeeper", "not code-signed", "/VERYSILENT", "/ALLUSERS",
-                   "does **not** prove who published", "where ss", "ss --version", "ss scan ."):  # fmt: skip
-        assert needle in USAGE_TEXT, needle
+def test_build_guide_matches_supported_build_commands_and_cli():
+    build = (ROOT / "BUILDING.md").read_text(encoding="utf-8")
+    for needle in ("git clone https://github.com/localghosters/secretshield-community.git",
+                   "python -m venv .venv", ".\\.venv\\Scripts\\Activate.ps1",
+                   "source .venv/bin/activate", "python -m pip install build",
+                   "python -m build", "dist/<generated-wheel-file>.whl",
+                   "python -m pip install -r standalone/requirements-build.txt",
+                   "python standalone/build.py", ".\\standalone\\windows\\build-installer.ps1",
+                   "secretshield --version", "secretshield scan .", "python -m pytest -q"):
+        assert needle in build, needle
+    assert 'name = "secretshield"' in (ROOT / "pyproject.toml").read_text(encoding="utf-8")
 
 
 def test_install_guide_makes_no_unsupported_claims():
     low = " ".join(USAGE_TEXT.lower().split())
-    for claim in ("virus-free", "malware-free", "100% secure", "notarized and signed", "is signed by", "works on every linux",
-                  "all linux distributions are supported", "guaranteed"):  # fmt: skip
+    for claim in ("releases/latest/download", "pip install secretshield", "pipx install secretshield"):
         assert claim not in low, claim
-    assert "not code-signed or notarized" in low and "not tested" in low
+    assert "not installed from the published pypi package" in low
+    assert "generated locally" in low
 
 
 def test_output_encoding_behavior_is_documented_accurately():
+    usage = " ".join(USAGE_TEXT.split())
     for needle in ("PYTHONIOENCODING", "PYTHONUTF8=0", "UTF-8", "encoding:handler", "even `strict`",
                    "[Console]::OutputEncoding", "rather than crashing"):  # fmt: skip
-        assert needle in USAGE_TEXT, needle
+        assert needle in usage, needle
 
 
 def test_documented_urls_are_the_real_repository_urls():
     for url in re.findall(r"https://github\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", USAGE_TEXT + README_TEXT):
-        assert url.startswith(("https://github.com/Sam3360/secretshield", "https://github.com/sponsors/Sam3360")) or "actions/" in url, url
+        assert url.startswith("https://github.com/localghosters/secretshield-community") or "actions/" in url, url
+
+
+def test_contributor_docs_describe_open_source_community_development():
+    contributing = (ROOT / "CONTRIBUTING.md").read_text(encoding="utf-8")
+    assert "Contributions are welcome" in " ".join(contributing.split())
+    assert "python -m pytest -q" in contributing
+    assert "built from source" in contributing
+    assert "prebuilt standalone binaries" in contributing

@@ -44,7 +44,7 @@ def test_usage_enter_opens_browser_with_correct_url(monkeypatch, capsys):
         main(["--usage"])
 
     assert opened.get("url") == USAGE_URL
-    assert USAGE_URL == "https://github.com/Sam3360/secretshield/blob/main/USAGE.md"
+    assert USAGE_URL == "https://github.com/localghosters/secretshield-community/blob/main/USAGE.md"
 
 
 def test_usage_ctrl_c_does_not_open_browser(monkeypatch, capsys):

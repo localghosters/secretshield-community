@@ -38,8 +38,8 @@
 #define AppName      "SecretShield"
 #define AppPublisher "Samarth Chugh (Sam3360)"
 #define AppURL       "https://github.com/Sam3360/secretshield"
-#define ReleasesURL  "https://github.com/Sam3360/secretshield/releases"
-#define DocsURL      "https://github.com/Sam3360/secretshield/blob/main/USAGE.md"
+#define ReleasesURL  "https://github.com/localghosters/secretshield-community"
+#define DocsURL      "https://github.com/localghosters/secretshield-community/blob/main/USAGE.md"
 
 [Setup]
 AppId={{{#AppGuid}}
@@ -62,7 +62,7 @@ ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 LicenseFile={#RepoRoot}\LICENSE
 InfoBeforeFile=install-info.txt
-OutputDir={#RepoRoot}\dist\release
+OutputDir={#RepoRoot}\dist\local-builds
 OutputBaseFilename={#OutputName}
 SetupIconFile=assets\secretshield.ico
 UninstallDisplayIcon={app}\secretshield.exe

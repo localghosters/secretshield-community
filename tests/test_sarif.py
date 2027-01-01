@@ -59,7 +59,7 @@ def test_tool_driver_metadata():
     driver = _run(build_sarif([]))["tool"]["driver"]
     assert driver["name"] == "SecretShield"
     assert driver["version"] == secretshield.__version__
-    assert driver["informationUri"] == "https://github.com/Sam3360/secretshield"
+    assert driver["informationUri"] == "https://github.com/localghosters/secretshield-community"
     assert isinstance(driver["rules"], list) and driver["rules"]
 
 

@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "secretshield"
 version = "0.13.2"
-description = "Stop secrets before they leak -- runtime redaction, multi-language scanning, auto-fix, Git hooks, and CI, all in one CLI."
+description = "SecretShield Community Edition: community-built runtime redaction, multi-language scanning, auto-fix, Git hooks, and CI."
 readme = "README.md"
 license = "MIT"
 requires-python = ">=3.10"
@@ -33,9 +33,9 @@ dev = [
 ]
 
 [project.urls]
-Homepage = "https://github.com/Sam3360/secretshield"
-Repository = "https://github.com/Sam3360/secretshield"
-Issues = "https://github.com/Sam3360/secretshield/issues"
+Homepage = "https://github.com/localghosters/secretshield-community"
+Repository = "https://github.com/localghosters/secretshield-community"
+Issues = "https://github.com/localghosters/secretshield-community/issues"
 
 [project.scripts]
 secretshield = "secretshield.cli:main"

@@ -1,25 +1,36 @@
-## GitHub Actions Templates
+# GitHub Actions with SecretShield Community Edition
 
-Want to run SecretShield automatically in your GitHub repositories? Use the official [SecretShield GitHub Actions Templates](https://github.com/Sam3360/secretshield-action).
+SecretShield can generate a GitHub Actions workflow for scanning a project on
+pushes and pull requests. The generated workflow checks out the
+SecretShield Community Edition source repository and installs the package from
+that source checkout. It does not install the published PyPI package or
+download a prebuilt executable.
 
-Choose a workflow based on how often you want to scan:
+First, build and install this repository locally as described in
+[BUILDING.md](BUILDING.md), then run the CLI from the repository you want to
+configure:
 
-| Workflow | Trigger |
-|---|---|
-| [Default](https://github.com/Sam3360/secretshield-github-action-template/tree/main) | Every push and pull request |
-| [Daily](https://github.com/Sam3360/secretshield-action/blob/main/templates/daily.yml) | Every day |
-| [Weekly](https://github.com/Sam3360/secretshield-action/blob/main/templates/weekly.yml) | Every Monday |
-| [Monthly](https://github.com/Sam3360/secretshield-action/blob/main/templates/monthly.yml) | First day of every month |
+```bash
+secretshield github-action
+```
 
-### Quick Setup
+Use `--sarif` to also upload SARIF findings to GitHub Code Scanning:
 
-1. Open the [SecretShield Actions Templates repository](https://github.com/Sam3360/secretshield-action).
-2. Select the workflow you want.
-3. Copy its contents into `.github/workflows/secretshield.yml` in your repository.
-4. Commit and push your changes.
+```bash
+secretshield github-action --sarif
+```
 
-SecretShield will automatically install and scan your repository using GitHub Actions.
+The command writes `.github/workflows/secretshield.yml` and leaves an existing
+workflow untouched unless `--force` is specified. The workflow checks out
+your project and the community source, installs the locally built Python
+package from source in the runner, and runs `secretshield scan .`.
 
-You can also use the repository's **Use this template** button to create your own copy of all the available workflows.
+The SARIF variant additionally requests `security-events: write` and uploads
+the report to GitHub Code Scanning. GitHub may require Code Security for
+private repositories, and uploads from fork pull requests may not have write
+permission.
 
-[Explore all workflow templates →](https://github.com/Sam3360/secretshield-action)
+To see and edit the exact generated YAML, run `secretshield github-action` in a
+test directory. Review the workflow before committing it, especially its
+permissions and source repository/ref. For complete CLI details, see the
+[GitHub Actions section of the usage guide](USAGE.md#github-actions).

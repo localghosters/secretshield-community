@@ -280,10 +280,11 @@ def _cmd_run(args: argparse.Namespace) -> int:
             # own runtime, not a full Python environment, so a script's other
             # imports usually can't be found there.
             print(
-                "secretshield: note: this is the standalone SecretShield build. It bundles "
-                "only the Python modules SecretShield itself needs, so `run` cannot import "
-                "other packages or standard-library modules. Use the pip-installed version "
-                "(pip install secretshield) to run scripts that need them.",
+                "secretshield: note: this is a locally built standalone SecretShield "
+                "Community Edition executable. It bundles only the Python modules "
+                "SecretShield itself needs, so `run` cannot import other packages or "
+                "standard-library modules. Run the script with Python in an environment "
+                "that has its dependencies installed.",
                 file=sys.stderr,
             )
         return 1
@@ -1327,7 +1328,7 @@ def _cmd_rule_test(args: argparse.Namespace) -> int:
 CREATOR_MESSAGE = "SecretShield\nCreated by Samarth Chugh (Sam3360)\ngithub.com/Sam3360"
 CREATOR_GITHUB_URL = "https://github.com/Sam3360"
 
-USAGE_URL = "https://github.com/Sam3360/secretshield/blob/main/USAGE.md"
+USAGE_URL = "https://github.com/localghosters/secretshield-community/blob/main/USAGE.md"
 
 
 class _CreatorAction(argparse.Action):

@@ -39,10 +39,12 @@ def test_force_overwrites_existing_workflow(tmp_path):
     assert "SecretShield" in path.read_text(encoding="utf-8")
 
 
-def test_generated_workflow_installs_secretshield(tmp_path):
+def test_generated_workflow_installs_from_community_source(tmp_path):
     generate_workflow(tmp_path)
     content = workflow_path(tmp_path).read_text(encoding="utf-8")
-    assert "pip install secretshield" in content
+    assert "repository: localghosters/secretshield-community" in content
+    assert "python -m pip install ./.secretshield-community" in content
+    assert "pip install secretshield" not in content
 
 
 def test_generated_workflow_runs_scan(tmp_path):
@@ -95,7 +97,7 @@ def test_sarif_workflow_keeps_push_pr_triggers_and_install(tmp_path):
     generate_workflow(tmp_path, sarif=True)
     content = workflow_path(tmp_path).read_text(encoding="utf-8")
     assert "push:" in content and "pull_request:" in content
-    assert "pip install secretshield" in content
+    assert "python -m pip install ./.secretshield-community" in content
 
 
 def test_sarif_workflow_respects_existing_file_and_force(tmp_path):

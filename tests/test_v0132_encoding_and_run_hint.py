@@ -283,7 +283,8 @@ def test_import_failure_gets_a_hint_in_the_standalone_build(tmp_path, monkeypatc
     err = capsys.readouterr().err
     assert code == 1
     assert "script raised an exception" in err
-    assert "standalone SecretShield build" in err and "pip install secretshield" in err
+    assert "locally built standalone SecretShield Community Edition" in err
+    assert "environment that has its dependencies installed" in err
 
 
 def test_no_hint_in_the_normal_python_package(tmp_path, monkeypatch, capsys):

@@ -25,7 +25,7 @@ from secretshield.project_config import (
     render_default_toml,
 )
 
-NEW_DOC_URL = "https://github.com/Sam3360/secretshield/blob/main/USAGE.md#configuration"
+NEW_DOC_URL = "https://github.com/localghosters/secretshield-community/blob/main/USAGE.md#configuration"
 OLD_DOC_URL = "https://github.com/Sam3360/secretshield#configuration-file"
 
 # Fake, clearly non-functional values.
