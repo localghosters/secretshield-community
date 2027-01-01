@@ -4,7 +4,7 @@ Tests of the BUILT standalone executable (not the Python sources).
 They are skipped unless ``SECRETSHIELD_FROZEN_BIN`` points at an executable
 built by ``standalone/build.py``, so a normal ``pytest`` run is unaffected:
 
-    SECRETSHIELD_FROZEN_BIN=dist/release/secretshield-linux-x64 pytest tests/test_frozen_binary.py
+    SECRETSHIELD_FROZEN_BIN=dist/local-builds/secretshield-linux-x64 pytest tests/test_frozen_binary.py
     set SECRETSHIELD_FROZEN_BIN=dist\\standalone\\secretshield\\secretshield.exe   (Windows)
 
 Optionally ``SECRETSHIELD_FROZEN_ALIAS`` names the ``ss`` launcher (Windows
@@ -329,8 +329,8 @@ def test_run_explains_the_standalone_limit_for_unbundled_imports(exe, tmp_path):
     script.write_text("import xml.dom.minidom\n", encoding="utf-8")
     result = exe("run", str(script))
     assert result.returncode == 1
-    assert "standalone SecretShield build" in result.stderr
-    assert "pip install secretshield" in result.stderr
+    assert "locally built standalone SecretShield Community Edition" in result.stderr
+    assert "published PyPI" not in result.stderr
 
 
 # --- Git hook driven by the standalone build ------------------------------------------------

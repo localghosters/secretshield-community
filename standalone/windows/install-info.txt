@@ -14,12 +14,10 @@ WHAT IT DOES NOT DO
 
 ABOUT THE WARNING WINDOWS MAY SHOW
 
-  This installer is not code-signed, so Windows SmartScreen may warn that the
-  publisher is unknown. If you want to check that the file is the one that was
-  published, compare its SHA-256 checksum with SHA256SUMS.txt on the official
-  release page (https://github.com/Sam3360/secretshield/releases). A matching
-  checksum shows the file was not damaged or altered in transit; it does not
-  prove who published it.
+  This locally generated installer is not code-signed, so Windows SmartScreen
+  may warn that the publisher is unknown. This repository does not distribute
+  installers or publisher checksums. Only run an installer you built yourself
+  from source you have reviewed.
 
 UPGRADING AND UNINSTALLING
 

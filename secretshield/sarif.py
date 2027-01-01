@@ -34,7 +34,7 @@ from . import __version__
 SARIF_VERSION = "2.1.0"
 SARIF_SCHEMA_URI = "https://json.schemastore.org/sarif-2.1.0.json"
 TOOL_NAME = "SecretShield"
-TOOL_INFORMATION_URI = "https://github.com/Sam3360/secretshield"
+TOOL_INFORMATION_URI = "https://github.com/localghosters/secretshield-community"
 HELP_URI = TOOL_INFORMATION_URI + "/blob/main/USAGE.md#sarif-export"
 
 RULE_ID_PREFIX = "secretshield."

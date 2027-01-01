@@ -29,8 +29,15 @@ jobs:
         with:
           python-version: "3.x"
 
-      - name: Install SecretShield
-        run: python -m pip install secretshield
+      - name: Check out SecretShield Community Edition
+        uses: actions/checkout@v4
+        with:
+          repository: localghosters/secretshield-community
+          ref: main
+          path: .secretshield-community
+
+      - name: Install SecretShield Community Edition from source
+        run: python -m pip install ./.secretshield-community
 
       - name: Scan repository
         run: secretshield scan .
@@ -72,8 +79,15 @@ jobs:
         with:
           python-version: "3.x"
 
-      - name: Install SecretShield
-        run: python -m pip install secretshield
+      - name: Check out SecretShield Community Edition
+        uses: actions/checkout@v4
+        with:
+          repository: localghosters/secretshield-community
+          ref: main
+          path: .secretshield-community
+
+      - name: Install SecretShield Community Edition from source
+        run: python -m pip install ./.secretshield-community
 
       - name: Scan repository
         run: secretshield scan . --format sarif --output secretshield.sarif

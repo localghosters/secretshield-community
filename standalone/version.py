@@ -1,6 +1,6 @@
 """
-Single source of truth for the release version, used by every standalone
-build step (PyInstaller version resource, installer metadata, CI checks).
+Single source of truth for the package version, used by every local standalone
+build step (PyInstaller version resource, installer metadata, and consistency checks).
 
 The version is *read* from ``secretshield/__init__.py`` without importing the
 package (importing it would switch on runtime protection) and cross-checked

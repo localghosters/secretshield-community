@@ -27,7 +27,7 @@ Set-StrictMode -Version Latest
 
 $repo = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
 if (-not $SourceDir) { $SourceDir = Join-Path $repo 'dist\standalone\secretshield' }
-if (-not $OutputDir) { $OutputDir = Join-Path $repo 'dist\release' }
+if (-not $OutputDir) { $OutputDir = Join-Path $repo 'dist\local-builds' }
 
 # Single source of truth for the version (fails if pyproject.toml disagrees).
 $packageVersion = (& python (Join-Path $repo 'standalone\version.py') --check | Select-Object -Last 1).Trim()

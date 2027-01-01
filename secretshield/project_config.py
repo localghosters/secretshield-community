@@ -83,7 +83,7 @@ DEFAULT_TOML_TEMPLATE = """\
 # SecretShield project configuration.
 # CLI flags (--entropy-threshold, --include, --exclude, --json) always
 # override these values. See:
-# https://github.com/Sam3360/secretshield/blob/main/USAGE.md#configuration
+# https://github.com/localghosters/secretshield-community/blob/main/USAGE.md#configuration
 
 [scan]
 entropy_threshold = {entropy_threshold}

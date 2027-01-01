@@ -1,5 +1,5 @@
 """
-Build, verify and package the standalone SecretShield executables.
+Build, verify and package locally generated SecretShield executables.
 
     python standalone/build.py                  # build + smoke-test + package
     python standalone/build.py --mode onedir    # force a bundle mode
@@ -7,10 +7,9 @@ Build, verify and package the standalone SecretShield executables.
     python standalone/build.py verify DIR       # check DIR against SHA256SUMS.txt
 
 Outputs go to ``dist/standalone`` (raw PyInstaller output) and
-``dist/release`` (the files that are attached to a GitHub release). Both are
-git-ignored. Release asset names are deliberately version-less so that
-``releases/latest/download/<name>`` is a stable link; the version is inside
-the binary (``--version``) and in the release itself.
+``dist/local-builds`` (packaged local outputs). Both are git-ignored. These
+files are created on the current machine and are not published by this
+repository.
 """
 
 from __future__ import annotations
@@ -33,13 +32,12 @@ import version as ss_version  # noqa: E402
 REPO_ROOT = ss_version.REPO_ROOT
 RAW_DIST = REPO_ROOT / "dist" / "standalone"
 RAW_WORK = REPO_ROOT / "build" / "standalone"
-RELEASE_DIR = REPO_ROOT / "dist" / "release"
+LOCAL_BUILD_DIR = REPO_ROOT / "dist" / "local-builds"
 CHECKSUM_FILE = "SHA256SUMS.txt"  # == ASSET_NAMES["checksums"]
 
 REQUIRED_PYINSTALLER = "6.22.3"  # keep in step with standalone/requirements-build.txt
 
-# The one definition of every release asset name. The installer script, the
-# workflow and the docs are all checked against it by tests/test_packaging.py.
+# The one definition of the output filenames used by the local build.
 ASSET_NAMES = {
     "windows_installer": "secretshield-windows-x64-setup.exe",
     "windows_portable": "secretshield-windows-x64-portable.zip",
@@ -162,16 +160,16 @@ def deterministic_zip(source_dir: Path, archive: Path, root_name: str) -> None:
 
 
 def package(mode: str) -> list[Path]:
-    RELEASE_DIR.mkdir(parents=True, exist_ok=True)
+    LOCAL_BUILD_DIR.mkdir(parents=True, exist_ok=True)
     base = f"secretshield-{os_label()}-{arch_label()}"
     outputs: list[Path] = []
     if mode == "onefile":
-        target = RELEASE_DIR / (base + (".exe" if sys.platform == "win32" else ""))
+        target = LOCAL_BUILD_DIR / (base + (".exe" if sys.platform == "win32" else ""))
         shutil.copy2(built_binary(mode), target)
         target.chmod(0o755)
         outputs.append(target)
     else:
-        target = RELEASE_DIR / f"{base}-portable.zip"
+        target = LOCAL_BUILD_DIR / f"{base}-portable.zip"
         deterministic_zip(RAW_DIST / "secretshield", target, "secretshield")
         outputs.append(target)
     return outputs
@@ -226,7 +224,7 @@ def cmd_build(args: argparse.Namespace) -> int:
     if mode == "onedir":
         smoke_test(built_binary(mode, "ss"), version)
     for output in package(mode):
-        print(f"release asset: {output}")
+        print(f"local standalone output: {output}")
     return 0
 
 
