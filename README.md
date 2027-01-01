@@ -8,12 +8,10 @@
 
 **Your secrets shouldn't end up in your terminal, your logs, or your commit history.**
 
-[![PyPI version](https://img.shields.io/pypi/v/secretshield?color=yellow)](https://pypi.org/project/secretshield/)
 [![Python versions](https://img.shields.io/pypi/pyversions/secretshield)](https://pypi.org/project/secretshield/)
-[![PyPI Downloads](https://static.pepy.tech/personalized-badge/secretshield?period=total&units=INTERNATIONAL_SYSTEM&left_color=GREY&right_color=ORANGE&left_text=downloads)](https://pepy.tech/projects/secretshield)
 [![License: MIT](https://img.shields.io/pypi/l/secretshield)](LICENSE)
 
-[Install](#install) · [Demo](#demo) · [Try it](#try-it) · [Homepage 🌐](https://therealsecretshield.freebuff.app/) · [Full usage guide →](https://github.com/Sam3360/secretshield/blob/main/USAGE.md)
+[Install](#install) · [Demo](#demo) · [Try it](#try-it) · [Homepage 🌐](https://secretshield-cli.vercel.app/) · [Full usage guide →](https://github.com/Sam3360/secretshield/blob/main/USAGE.md)
 
 </div>
 
@@ -26,11 +24,6 @@ machine — redacted from your terminal output automatically, scanned
 out of your codebase on demand, and blocked from your commits if it
 gets that far.
 
-## Demo
-
-[![SecretShield Demo](https://img.youtube.com/vi/g95lNIhWsXM/maxresdefault.jpg)](https://youtu.be/g95lNIhWsXM)
-
-**[▶ Watch the full demo on YouTube](https://youtu.be/g95lNIhWsXM)**
 
 ## Install
 
