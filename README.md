@@ -1,6 +1,8 @@
+<div align="center">
+
 ## THIS IS THE FREE COMMUNITY VERSION FOR Sam3360/secretshield WHICH FOLLOWS THE PRINCIPLE OF FOR THE PEOPLE BY THE PEOPLE
 
-<div align="center">
+
 
 # 🛡️ SecretShield
 
