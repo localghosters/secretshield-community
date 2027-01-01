@@ -265,7 +265,10 @@ def test_init_non_interactive_still_refuses_cleanly(tmp_path, monkeypatch):
 
 
 def test_ss_entry_point_supports_new_flags():
-    import tomllib
+    try:
+        import tomllib
+    except ModuleNotFoundError:
+        import tomli as tomllib
 
     with open("pyproject.toml", "rb") as f:
         data = tomllib.load(f)
