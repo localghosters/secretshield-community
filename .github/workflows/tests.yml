@@ -45,7 +45,24 @@ jobs:
         run: python -m pip install dist/*.whl
       - name: Verify installed CLI entry points
         run: |
-          secretshield --version
-          ss --version
+          secretshield-community --version
+          ssc --version
           mkdir -p "$RUNNER_TEMP/empty-project"
-          secretshield scan "$RUNNER_TEMP/empty-project"
+          ssc scan "$RUNNER_TEMP/empty-project"
+
+  cross-platform-cli:
+    name: CLI entry points on ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install source and test dependencies
+        run: python -m pip install -e ".[dev]"
+      - name: Verify both installed CLI entry points
+        run: python -m pytest -q tests/test_packaging.py

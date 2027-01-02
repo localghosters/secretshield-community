@@ -1,59 +1,47 @@
-# Contributing to SecretShield Community Edition
+# Contributing
 
-SecretShield Community Edition is a community-driven project. Contributions
-are welcome: fixes, tests, documentation improvements, new detection formats,
-and thoughtful feature proposals all help make the project better.
+SecretShield Community Edition is a small, community-maintained foundation.
+Contributions are welcome when they improve core reliability, clarify an
+existing limitation, or add a carefully scoped detector. This edition is
+intentionally less comprehensive than the primary SecretShield project; see
+[ROADMAP.md](ROADMAP.md) before proposing a large workflow or integration.
 
 ## Development setup
 
-Follow [BUILDING.md](BUILDING.md) to clone the repository and create a Python
-3.10+ virtual environment. For a development install:
+Follow [BUILDING.md](BUILDING.md) to create a Python 3.10+ environment, then
+install the development extra:
 
 ```bash
-python -m pip install --upgrade pip
 python -m pip install -e ".[dev]"
-```
-
-Run the full test suite before opening a pull request:
-
-```bash
 python -m pytest -q
 ```
 
-The project uses the existing tests in `tests/`; add focused tests for behavior
-your change introduces or fixes. CI also builds the Python distribution. It
-does not build or publish standalone executables.
+The repository's GitHub Actions workflow runs the test suite and builds the
+Python package. It does not generate CI workflows for user projects.
 
 ## Pull requests
 
 1. Create a focused branch from `main`.
-2. Make the smallest change that addresses the issue and keep existing
-   SecretShield behavior intact unless the change explicitly intends otherwise.
-3. Add or update tests and documentation where appropriate.
-4. Run the tests and include the relevant results in your pull request.
-5. Explain the problem, the approach, and any compatibility impact.
+2. Keep built-in detection and redaction behavior reliable; never add a
+   deliberate false negative, silent fallback, or misleading success result.
+3. Add focused tests and update user documentation for behavior changes.
+4. Use only fake credentials in source, tests, and examples.
+5. Describe compatibility impacts and any Community Edition scope boundary.
 
-Please use fake credentials only in code, tests, examples, screenshots, and
-issue reports. Never commit a real token, password, private key, or other
-credential. If you discover an exposed credential, revoke it immediately and
-report the incident without repeating the value.
+New detection patterns should include fake positive and negative examples.
+Proposals should document what the pattern detects, its known blind spots, and
+how false positives are controlled. See the detector coverage task in
+[ROADMAP.md](ROADMAP.md).
 
-## Bugs, features, and discussion
+## Bugs and feature proposals
 
-Search existing issues before opening a new one. For a bug report, include
-your operating system, Python version, reproduction steps, and the expected
-and actual behavior. Remove secrets and private information from logs and
-examples. For a feature request, describe the use case and how the feature
-should behave.
+Search existing issues before opening a new one. Bug reports should include
+the operating system, Python version, reproduction steps, and expected versus
+actual behavior. Remove credentials and private information from logs.
 
-- [Report a bug or request a feature](https://github.com/localghosters/secretshield-community/issues)
-- [Explore the community repository](https://github.com/localghosters/secretshield-community)
+- [Report a bug or propose a change](https://github.com/localghosters/secretshield-community/issues)
 - [Build and test the project](BUILDING.md)
-- [Read the usage guide](USAGE.md)
+- [Community Edition scope and roadmap](ROADMAP.md)
 
-## Distribution model
-
-This edition is built from source by contributors. The repository does not distribute
-prebuilt standalone binaries or direct users to install the published PyPI
-release. Python wheels, source archives, and optional standalone executables
-can all be generated locally; see [BUILDING.md](BUILDING.md).
+The MIT license is unchanged. Do not copy or port implementation code from
+separately licensed SecretShield versions.

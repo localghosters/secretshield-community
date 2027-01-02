@@ -5,7 +5,7 @@ to what's on disk, which can differ from a partially-staged working
 tree).
 
 The hook itself is a thin shell script that just invokes
-``secretshield scan-staged`` -- all real logic lives in Python, in
+``secretshield-community scan-staged`` -- all real logic lives in Python, in
 :mod:`secretshield.cli`, so it's testable without spawning a shell.
 """
 
@@ -23,7 +23,7 @@ BACKUP_SUFFIX = ".secretshield-backup"
 HOOK_SCRIPT = f"""\
 #!/bin/sh
 {HOOK_MARKER}
-secretshield scan-staged
+secretshield-community scan-staged
 exit $?
 """
 
@@ -47,7 +47,7 @@ if [ -f "$HOOKDIR/{backup_relname}" ]; then
         exit $status
     fi
 fi
-secretshield scan-staged
+secretshield-community scan-staged
 exit $?
 """
 
@@ -127,25 +127,6 @@ def get_staged_content(relpath: str) -> str | None:
         return raw.decode("utf-8")
     except UnicodeDecodeError:
         return None
-
-
-def get_diff_files(ref: str) -> list[str]:
-    """
-    Return the relative paths of files changed relative to `ref` (e.g.
-    "HEAD~1", "origin/main...HEAD") that still exist and were
-    added/copied/modified -- suitable for "did my changes introduce a
-    secret?" checks against the current working tree content.
-    """
-    try:
-        result = subprocess.run(
-            ["git", "diff", "--name-only", "--diff-filter=ACM", ref],
-            capture_output=True,
-            text=True,
-            check=True,
-        )
-    except Exception:
-        return []
-    return [line for line in result.stdout.splitlines() if line.strip()]
 
 
 def _make_executable(path: Path) -> None:

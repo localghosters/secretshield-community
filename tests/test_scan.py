@@ -1,5 +1,5 @@
 """
-Tests for the expanded `secretshield scan` CLI: multi-language file
+Tests for the expanded `ssc scan` CLI: multi-language file
 support, ignored directories, binary-file handling, --json output, exit
 codes, and the guarantee that secret values never appear in any scan
 output.

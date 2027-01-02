@@ -2,103 +2,58 @@
 
 **SecretShield, built by the community, for the community.**
 
-SecretShield helps developers prevent accidental credential exposure. It
-redacts secrets from Python output and logs, scans source code and Git history,
-can safely move clear-cut hardcoded assignments into `.env`, supports custom
-detection rules and SARIF, and can guard commits with a Git hook.
+Community Edition is a small, source-built foundation for local secret
+detection. It scans text files, can inspect staged Git content, and provides
+best-effort redaction for output and logging in a Python process. Its detector
+set is useful but **not exhaustive**; it is not a replacement for a dedicated
+history scanner, secret manager, or organization-wide security service.
 
-This repository is the community-driven, self-buildable distribution. The
-source is open for everyone to understand, build, use, change, and improve.
-It is not the official SecretShield distribution: this repository does not
-distribute or publish prebuilt standalone executables, and this edition is not installed
-from the published PyPI package. Build and install your own copy from this
-source.
+This is not the primary SecretShield distribution. The Community Edition
+intentionally omits several advanced workflows and convenience features. See
+[ROADMAP.md](ROADMAP.md) for the scope boundary and contributor tasks.
 
-## Build and install from source
-
-The full cross-platform guide is in [BUILDING.md](BUILDING.md). In brief:
+## Get started
 
 ```bash
 git clone https://github.com/localghosters/secretshield-community.git
 cd secretshield-community
 python3 -m venv .venv
 source .venv/bin/activate
-python -m pip install --upgrade pip
-python -m pip install build
 python -m pip install -e ".[dev]"
-python -m build
+ssc scan .
+secretshield-community scan .
 ```
 
-The build creates a wheel and source archive in `dist/`. Install the wheel
-created from your checkout (replace the placeholder with its actual filename):
+On Windows, use the PowerShell commands in [BUILDING.md](BUILDING.md). The
+installable distribution is named `secretshield-community`; its Python import
+package remains `secretshield`. The `secretshield-community` and `ssc`
+commands invoke the same CLI. This distribution is not published to PyPI:
+install it locally from the checkout with `python -m pip install .`. This
+repository does not distribute prebuilt executables or installers.
 
-```bash
-python -m pip install dist/<generated-wheel-file>.whl
-secretshield --version
-secretshield scan .
-```
+## Supported foundation
 
-On Windows, use the PowerShell activation commands in [BUILDING.md](BUILDING.md).
-The wheel is built locally from this source; it is not downloaded from PyPI.
-You can also build your own standalone executable locally with the existing
-PyInstaller setup; see [Optional standalone builds](BUILDING.md#optional-standalone-builds).
-Executables are not generated or distributed by this repository's GitHub Actions.
+- Local file/directory scanning with the current built-in credential patterns
+  and a generic high-entropy heuristic.
+- Text and JSON reports, baselines, command-line include/exclude filters, and
+  a simple `.secretshieldignore` file.
+- Git staged-content scanning and an optional local pre-commit hook.
+- Python-process `stdout`, `stderr`, and standard logging redaction.
+- Manually maintained, project-local regex rules.
+- **Experimental:** narrowly scoped Python literal-assignment Auto-Fix.
 
-## Try it
+This edition does not scan Git history, export SARIF, generate CI workflows,
+provide provider-specific rotation guidance, or build standalone executables.
+The scope reduction is intentional; removed features are listed in
+[USAGE.md](USAGE.md).
 
-```python
-import secretshield
+## Development
 
-api_key = "sk-example1234567890abcdefFAKEKEY"
-print("API key:", api_key)
-```
+Run the full test suite with `python -m pytest -q`. Contributions should keep
+the current scanning and redaction behavior reliable and stay within the
+Community Edition boundary. See [CONTRIBUTING.md](CONTRIBUTING.md).
 
-```text
-API key: ********
-⚠ secretshield: Potential secret detected and redacted.
-```
-
-Scan a project or initialize its configuration and Git hook:
-
-```bash
-secretshield scan .
-secretshield init
-```
-
-Every CLI command also works with the shorter `ss` alias. For installation,
-configuration, CLI options, and limitations, see the [usage guide](USAGE.md).
-
-## What it does
-
-| Capability | Description |
-|---|---|
-| Runtime protection | `import secretshield` redacts secrets from this Python process's `stdout`, `stderr`, and standard logging |
-| Static scanning | Finds hardcoded credentials across common source, configuration, and text formats |
-| Auto-Fix | Offers to move unambiguous Python and JavaScript/TypeScript assignments into `.env` |
-| Rotation assistant | Guides credential revocation, replacement, and leftover checks; it never revokes credentials itself |
-| Git integration | Scans staged changes, Git history, and can install a pre-commit hook |
-| Custom rules | Extend detection with `.secretshield-rules.toml` |
-| SARIF | Export findings in SARIF 2.1.0 for code-scanning integrations |
-| GitHub Actions | Generate a workflow that builds/installs this edition from its source repository and scans your project |
-
-SecretShield runs locally and makes no telemetry or network calls during
-scanning. GitHub Actions integrations naturally use GitHub to check out source
-and report results.
-
-## Community development
-
-The project is open to contributions of all sizes: bug fixes, detector
-improvements, documentation, tests, and ideas. See
-[CONTRIBUTING.md](CONTRIBUTING.md) to set up a development environment, run
-checks, report a bug, request a feature, or open a pull request.
-
-- [Build from source](BUILDING.md)
-- [Usage guide](USAGE.md)
-- [GitHub Actions guide](GITHUB-ACTIONS.md)
-- [Report a bug or request a feature](https://github.com/localghosters/secretshield-community/issues)
-- [Browse discussions and contribute](https://github.com/localghosters/secretshield-community)
-
-Please use fake credentials in examples, tests, and issue reports. If a real
+Please use fake credentials in examples, tests, and reports. If a real
 credential is exposed, revoke it with its provider immediately.
 
 ## License

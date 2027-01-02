@@ -137,27 +137,3 @@ def scan_text_with_rules(text: str, rules: list[CustomRule]) -> list[Match]:
                 continue
             matches.append(Match(start=m.start(), end=m.end(), value=value, kind=rule.name))
     return matches
-
-
-def append_rule(path: Path, name: str, pattern: str) -> None:
-    """
-    Append a new `[[rules]]` block to `path`, creating it if it
-    doesn't exist. Never rewrites or reformats whatever's already
-    there -- existing rules (and any manual edits) are preserved
-    byte-for-byte, the same append-only convention used elsewhere in
-    SecretShield (.env, .gitignore, .secretshieldignore).
-    """
-
-    def _toml_string(s: str) -> str:
-        return '"' + s.replace("\\", "\\\\").replace('"', '\\"') + '"'
-
-    block = f"[[rules]]\nname = {_toml_string(name)}\npattern = {_toml_string(pattern)}\n"
-
-    prefix = ""
-    if path.exists():
-        existing = path.read_text(encoding="utf-8", errors="ignore")
-        if existing and not existing.endswith("\n"):
-            prefix = "\n"
-
-    with open(path, "a", encoding="utf-8", newline="") as f:
-        f.write(f"{prefix}{block}")

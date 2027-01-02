@@ -18,8 +18,6 @@ from secretshield import patterns, redact
 from secretshield.baseline import compute_finding_id, finding_ids, write_baseline
 from secretshield.cli import _KIND_DISPLAY, main
 from secretshield.detector import _has_trivial_body, detect
-from secretshield.rotation import identify
-from secretshield.sarif import BUILTIN_RULE_KINDS
 
 BODY = "a1B2c3D4e5F6g7H8i9J0k1L2m3N4o5P6q7R8s9T0uV1w2X3y4Z5"
 
@@ -235,19 +233,10 @@ def test_existing_builtin_detectors_unchanged(text, kind):
     assert kind in [m.kind for m in detect(text)]
 
 
-def test_every_new_kind_has_a_label_and_sarif_rule():
+def test_every_new_kind_has_a_label():
     for kind in NEW_KINDS:
         assert kind in _KIND_DISPLAY
-        assert kind in BUILTIN_RULE_KINDS
     assert NEW_KINDS <= {name for name, _ in patterns.PATTERNS}
-
-
-def test_existing_sarif_rule_indexes_did_not_move():
-    assert BUILTIN_RULE_KINDS[:12] == (
-        "aws_access_key_id", "aws_secret_access_key", "github_token", "openai_api_key",
-        "slack_token", "stripe_key", "google_api_key", "jwt", "bearer_token",
-        "private_key_block", "generic_labeled_secret", "high_entropy",
-    )  # fmt: skip
 
 
 # --- Scan integration -------------------------------------------------------------------
@@ -275,18 +264,6 @@ def test_scan_json_uses_the_new_kinds(tmp_path, monkeypatch, capsys):
     assert main(["scan", ".", "--json"]) == 1
     kinds = {f["kind"] for f in json.loads(capsys.readouterr().out)["matches"]}
     assert kinds == {"gitlab_token", "slack_webhook_url"}
-
-
-def test_scan_sarif_reports_new_rules_with_expected_levels(tmp_path, monkeypatch, capsys):
-    _project(tmp_path, monkeypatch, {"a.txt": GITLAB_PAT + "\n", "b.txt": SLACK_HOOK + "\n"})
-    assert main(["scan", ".", "--format", "sarif"]) == 1
-    run = json.loads(capsys.readouterr().out)["runs"][0]
-    levels = {r["ruleId"]: r["level"] for r in run["results"]}
-    assert levels == {
-        "secretshield.gitlab_token": "error",
-        "secretshield.slack_webhook_url": "warning",
-    }
-    assert GITLAB_PAT not in json.dumps(run) and SLACK_HOOK not in json.dumps(run)
 
 
 def test_scan_ignores_documentation_placeholders(tmp_path, monkeypatch):
@@ -384,93 +361,14 @@ def test_baseline_file_still_never_contains_the_value(tmp_path, monkeypatch):
     assert PYPI not in (tmp_path / ".secretshield-baseline.json").read_text()
 
 
-# --- Rotation guidance for the new kinds -------------------------------------------------------
-
-
-@pytest.mark.parametrize(
-    "kind, value, provider, credential_fragment",
-    [
-        ("openai_api_key", OPENAI_PROJ, "OpenAI", "API key"),
-        ("anthropic_api_key", ANTHROPIC_API, "Anthropic", "API key"),
-        ("anthropic_api_key", ANTHROPIC_ADMIN, "Anthropic", "Admin API key"),
-        ("gitlab_token", GITLAB_PAT, "GitLab", "access token"),
-        ("gitlab_token", GITLAB_DEPLOY, "GitLab", "deploy token"),
-        ("gitlab_token", GITLAB_RUNNER, "GitLab", "runner authentication token"),
-        ("gitlab_token", GITLAB_OAUTH, "GitLab", "OAuth application secret"),
-        ("npm_token", NPM, "npm", "access token"),
-        ("pypi_token", PYPI, "PyPI", "API token"),
-        ("sendgrid_api_key", SENDGRID, "Twilio SendGrid", "API key"),
-        ("huggingface_token", HUGGINGFACE, "Hugging Face", "user access token"),
-        ("slack_webhook_url", SLACK_HOOK, "Slack", "incoming webhook URL"),
-        ("discord_webhook_url", DISCORD_HOOK, "Discord", "webhook URL"),
-    ],
-)  # fmt: skip
-def test_new_kinds_are_identified_for_rotation(kind, value, provider, credential_fragment):
-    guide = identify(kind, value)
-    assert guide.identified is True
-    assert guide.provider == provider
-    assert credential_fragment in guide.credential
-    assert guide.steps and guide.needs_rotation is True
-
-
-@pytest.mark.parametrize(
-    "kind, value",
-    [("anthropic_api_key", "nope"), ("gitlab_token", "glpat-"), ("npm_token", "npm_x"),
-     ("pypi_token", "pypi-x"), ("sendgrid_api_key", "SG.a.b"), ("huggingface_token", "hf_x"),
-     ("slack_webhook_url", "https://hooks.slack.com/x"), ("discord_webhook_url", "https://x")],
-)  # fmt: skip
-def test_a_custom_rule_named_like_a_new_kind_is_not_attributed_to_the_provider(kind, value):
-    assert identify(kind, value).identified is False
-
-
-def test_slack_webhook_guidance_is_honest_that_slack_documents_no_revoke_step():
-    guide = identify("slack_webhook_url", SLACK_HOOK)
-    assert any("does not describe a revoke step" in n for n in guide.notes)
-    assert guide.manage.url == "https://api.slack.com/apps"
-
-
-def test_anthropic_api01_keys_are_not_asserted_to_be_compliance_keys():
-    note = identify("anthropic_api_key", "sk-ant-api01-" + BODY).notes[0]
-    assert "Older Claude API keys may also use this prefix" in note
-    assert identify("anthropic_api_key", ANTHROPIC_API).notes == ()
-
-
-def test_pypi_and_gitlab_do_not_invent_direct_links():
-    assert identify("pypi_token", PYPI).manage is None and identify("pypi_token", PYPI).docs == ()
-    assert identify("gitlab_token", GITLAB_PAT).manage is None
-    assert [l.url for l in identify("gitlab_token", GITLAB_PAT).docs] == [
-        "https://docs.gitlab.com/user/profile/personal_access_tokens/"
-    ]
-
-
-@pytest.mark.parametrize(
-    "kind, value, url",
-    [
-        ("anthropic_api_key", ANTHROPIC_API, "https://platform.claude.com/"),
-        ("sendgrid_api_key", SENDGRID, "https://app.sendgrid.com/settings/api_keys"),
-        ("slack_webhook_url", SLACK_HOOK, "https://api.slack.com/apps"),
-    ],
-)
-def test_management_links_for_new_kinds(kind, value, url):
-    assert identify(kind, value).manage.url == url
-
-
-def test_new_guides_never_contain_the_credential():
-    for kind, value in [(k, v) for v, k in NEW_CASES]:
-        guide = identify(kind, value)
-        blob = "\n".join([guide.provider, guide.credential, *guide.steps, *guide.notes])
-        blob += "\n".join(l.url + l.label for l in guide.docs)
-        assert value not in blob
-
-
 # --- Documentation ----------------------------------------------------------------------------
 
 
 USAGE = (Path(__file__).resolve().parent.parent / "USAGE.md").read_text(encoding="utf-8")
 
 
-def test_usage_lists_every_new_detector_kind_and_the_upgrade_note():
+def test_usage_lists_the_detector_set_and_limitation():
     for kind in NEW_KINDS:
         assert f"`{kind}`" in USAGE, kind
-    assert "sk-proj-" in USAGE
-    assert "Upgrading to 0.13" in USAGE
+    assert "`openai_api_key`" in USAGE
+    assert "not exhaustive" in USAGE.lower()

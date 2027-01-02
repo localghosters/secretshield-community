@@ -125,7 +125,7 @@ def build_getenv_line(indent: str, var_name: str, env_key: str, quote: str = '"'
 # Static *scanning* covers far more languages than this -- only the
 # automatic rewrite is restricted, deliberately, per the "detect
 # aggressively, modify conservatively" principle.
-SUPPORTED_FIX_EXTENSIONS = {".py", ".js", ".jsx", ".ts", ".tsx"}
+SUPPORTED_FIX_EXTENSIONS = {".py"}
 
 _LANGUAGE_NAMES = {
     ".js": "JavaScript",

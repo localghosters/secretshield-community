@@ -1,5 +1,5 @@
 """
-Auto-Fix orchestration: the interactive `secretshield scan . --fix` flow.
+Auto-Fix orchestration: the experimental `ssc scan . --fix` flow.
 
 Core principle: detect aggressively, modify conservatively. Every write
 is validated after the fact, and any failure rolls the affected file
@@ -15,31 +15,22 @@ from typing import Callable
 
 from ..detector import detect
 from ..custom_rules import scan_text_with_rules
-from . import javascript as jsfix
 from . import python as pyfix
 from .env import append_env_example_var, append_env_var, unique_env_key
 from .gitignore import ensure_env_ignored
 
 MASK = "********"
 
-_JS_TS_EXTENSIONS = {".js", ".jsx", ".ts", ".tsx"}
-
-
 def _find_safe_assignment_for(suffix: str, line_text: str, secret_value: str):
-    """Dispatch to the right language's safe-assignment check. Returns
-    None (ambiguous / unsupported) for anything not explicitly handled."""
+    """Return a Python literal assignment only when it is unambiguous."""
     if suffix == ".py":
         return pyfix.find_safe_assignment(line_text, secret_value)
-    if suffix in _JS_TS_EXTENSIONS:
-        return jsfix.find_safe_assignment(line_text, secret_value)
     return None
 
 
 def _build_replacement_line(suffix: str, safe, env_key: str) -> str:
     if suffix == ".py":
         return pyfix.build_getenv_line(safe.indent, safe.var_name, env_key, safe.quote)
-    if suffix in _JS_TS_EXTENSIONS:
-        return jsfix.build_getenv_line(safe, env_key, is_typescript=suffix in (".ts", ".tsx"))
     raise ValueError(f"unsupported suffix for Auto-Fix: {suffix}")
 
 

@@ -1,0 +1,6 @@
+include README.md
+include USAGE.md
+include BUILDING.md
+include CONTRIBUTING.md
+include ROADMAP.md
+include .github/workflows/tests.yml
