@@ -3,9 +3,9 @@ requires = ["setuptools>=68.0"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "secretshield"
-version = "0.13.2"
-description = "SecretShield Community Edition: community-built runtime redaction, multi-language scanning, auto-fix, Git hooks, and CI."
+name = "secretshield-community"
+version = "0.14.0"
+description = "SecretShield Community Edition: local secret scanning and Python runtime redaction."
 readme = "README.md"
 license = "MIT"
 requires-python = ">=3.10"
@@ -38,8 +38,8 @@ Repository = "https://github.com/localghosters/secretshield-community"
 Issues = "https://github.com/localghosters/secretshield-community/issues"
 
 [project.scripts]
-secretshield = "secretshield.cli:main"
-ss = "secretshield.cli:main"
+secretshield-community = "secretshield.cli:main"
+ssc = "secretshield.cli:main"
 
 [tool.setuptools.packages.find]
 include = ["secretshield*"]

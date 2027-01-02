@@ -294,15 +294,6 @@ def test_no_inline_ignore_shows_everything_again(tmp_path, monkeypatch, capsys):
     assert "suppressed" not in capsys.readouterr().out
 
 
-def test_sarif_output_omits_suppressed_findings(tmp_path, monkeypatch, capsys):
-    _project(tmp_path, monkeypatch, {
-        "a.py": f'a = "{GH}"  # secretshield:ignore\nb = "{AWS}"\n',
-    })  # fmt: skip
-    assert main(["scan", ".", "--format", "sarif"]) == 1
-    results = json.loads(capsys.readouterr().out)["runs"][0]["results"]
-    assert [r["ruleId"] for r in results] == ["secretshield.aws_access_key_id"]
-
-
 # --- Interactions with other mechanisms ------------------------------------------------------
 
 
@@ -348,15 +339,6 @@ def test_ignore_file_and_inline_ignore_work_together(tmp_path, monkeypatch, caps
     })  # fmt: skip
     code, report = _scan_json(capsys)
     assert code == 0 and report["files_scanned"] == 1 and report["inline_ignored"] == 1
-
-
-def test_rotate_does_not_offer_suppressed_findings(tmp_path, monkeypatch, capsys):
-    _project(tmp_path, monkeypatch, {"a.py": f'a = "{GH}"  # secretshield:ignore\n'})
-    assert main(["scan", ".", "--rotate"]) == 0
-    assert "nothing to rotate" in capsys.readouterr().out
-    # With inline ignores disabled the credential is offered again.
-    assert main(["scan", ".", "--rotate", "--no-inline-ignore"]) == 1
-    assert "requires an interactive terminal" in capsys.readouterr().out
 
 
 def test_fix_does_not_touch_suppressed_findings(tmp_path, monkeypatch):

@@ -1,9 +1,7 @@
 """
-CLI-level integration tests for custom rules: `secretshield scan`
-automatically picking up `.secretshield-rules.toml`, `secretshield
-rules check`, `secretshield rules`, `secretshield rule create`, and
-their interaction with .secretshieldignore, --fix, --json, and
-redaction safety.
+CLI-level integration tests for manual custom rules and their interaction
+with .secretshieldignore, the Python-only experimental Auto-Fix, JSON,
+and redaction safety.
 """
 
 from __future__ import annotations
@@ -109,7 +107,7 @@ def test_broken_custom_rules_does_not_block_scan(tmp_path, monkeypatch, capsys):
     assert "rules check" in err  # points the user at how to see details
 
 
-# --- `secretshield rules check` ---------------------------------------------
+# --- `ssc rules check` ------------------------------------------------------
 
 
 def test_rules_check_no_file(tmp_path, monkeypatch, capsys):
@@ -163,17 +161,6 @@ def test_rules_check_plural_grammar(tmp_path, monkeypatch, capsys):
     assert "rule(s)" not in out
 
 
-def test_rules_list_singular_error_grammar(tmp_path, monkeypatch, capsys):
-    monkeypatch.chdir(tmp_path)
-    (tmp_path / ".secretshield-rules.toml").write_text(
-        '[[rules]]\nname = "Broken"\npattern = "["\n'
-    )
-    main(["rules"])
-    out = capsys.readouterr().out
-    assert "1 rule failed to load" in out
-    assert "rule(s)" not in out
-
-
 def test_scan_warning_singular_grammar(tmp_path, monkeypatch, capsys):
     monkeypatch.chdir(tmp_path)
     (tmp_path / ".secretshield-rules.toml").write_text(
@@ -205,44 +192,6 @@ def test_rules_check_never_dumps_traceback(tmp_path, monkeypatch, capsys):
     assert exit_code == 1
     out = capsys.readouterr().out
     assert "Traceback" not in out
-
-
-# --- `secretshield rules` (list) --------------------------------------------
-
-
-def test_rules_list_shows_rules(tmp_path, monkeypatch, capsys):
-    monkeypatch.chdir(tmp_path)
-    (tmp_path / ".secretshield-rules.toml").write_text(
-        '[[rules]]\nname = "My API Key"\npattern = "MYAPP_[A-Za-z0-9]{32}"\n'
-    )
-    main(["rules"])
-    out = capsys.readouterr().out
-    assert "My API Key" in out
-    assert "MYAPP_[A-Za-z0-9]{32}" in out
-
-
-def test_rules_list_no_file(tmp_path, monkeypatch, capsys):
-    monkeypatch.chdir(tmp_path)
-    exit_code = main(["rules"])
-    assert exit_code == 0
-    out = capsys.readouterr().out
-    assert "No .secretshield-rules.toml found" in out
-
-
-# --- `secretshield rule create` ---------------------------------------------
-
-
-def test_rule_create_non_interactive_refuses(tmp_path, monkeypatch):
-    monkeypatch.chdir(tmp_path)
-    exit_code = main(["rule", "create"])
-    assert exit_code == 1
-    assert not (tmp_path / ".secretshield-rules.toml").exists()
-
-
-def test_rule_no_subcommand_shows_message(tmp_path, monkeypatch, capsys):
-    monkeypatch.chdir(tmp_path)
-    exit_code = main(["rule"])
-    assert exit_code == 1
 
 
 # --- .secretshieldignore interaction ----------------------------------------

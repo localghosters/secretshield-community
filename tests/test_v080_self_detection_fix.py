@@ -1,6 +1,5 @@
 """
-v0.8.0: regression tests for the custom-rule self-detection bug fix,
-plus tests for the new `secretshield rule test` command.
+v0.8.0: regression tests for custom-rule self-detection.
 
 Root cause (confirmed by direct reproduction before the fix): a custom
 rule's `pattern` field, by design, resembles the very secret shape
@@ -11,7 +10,7 @@ secret (or whose example value happened to trip built-in entropy
 detection) caused the rules file to report itself as a finding.
 
 The fix: SecretShield's own meta-files (.secretshield-rules.toml,
-secretshield.toml, .secretshieldignore, .secretshield-baseline.json)
+.secretshieldignore, .secretshield-baseline.json)
 are now skipped by name during a default directory scan, the same way
 _SKIP_DIR_NAMES already skips well-known directories -- not a broad
 "skip all .toml files" exclusion. --no-ignore re-includes them;
@@ -183,19 +182,7 @@ def test_explicit_direct_scan_of_rules_file_still_works(tmp_path, monkeypatch):
     assert exit_code == 1
 
 
-# --- secretshield.toml / .secretshieldignore / baseline also excluded -------
-
-
-def test_secretshield_toml_not_scanned_by_default(tmp_path, monkeypatch, capsys):
-    monkeypatch.chdir(tmp_path)
-    (tmp_path / "secretshield.toml").write_text("[scan]\nentropy_threshold = 4.2\n")
-    main(["scan", ".", "--json"])
-
-    import json
-
-    out = capsys.readouterr().out
-    payload = json.loads(out)
-    assert payload["files_scanned"] == 0
+# --- .secretshieldignore / baseline also excluded ---------------------------
 
 
 def test_secretshieldignore_not_scanned_by_default(tmp_path, monkeypatch, capsys):
@@ -271,65 +258,6 @@ def test_real_commit_of_rules_file_succeeds(tmp_path, monkeypatch):
         text=True,
     )
     assert result.returncode == 0
-
-
-# --- `secretshield rule test` ------------------------------------------------
-
-
-def test_rule_test_non_interactive_refuses(tmp_path, monkeypatch):
-    monkeypatch.chdir(tmp_path)
-    exit_code = main(["rule", "test"])
-    assert exit_code == 1
-
-
-def test_rule_test_no_rules_file(tmp_path, monkeypatch, capsys):
-    monkeypatch.chdir(tmp_path)
-    monkeypatch.setattr("sys.stdin.isatty", lambda: True)
-    exit_code = main(["rule", "test"])
-    assert exit_code == 0
-    out = capsys.readouterr().out
-    assert "No .secretshield-rules.toml found" in out
-
-
-def test_rule_test_reports_match(tmp_path, monkeypatch, capsys):
-    monkeypatch.chdir(tmp_path)
-    (tmp_path / ".secretshield-rules.toml").write_text(
-        f'[[rules]]\nname = "My Rule"\npattern = "{SELF_RESEMBLING_PATTERN}"\n'
-    )
-    monkeypatch.setattr("sys.stdin.isatty", lambda: True)
-    monkeypatch.setattr("builtins.input", lambda prompt="": SELF_RESEMBLING_PATTERN)
-
-    exit_code = main(["rule", "test"])
-    assert exit_code == 0
-    out = capsys.readouterr().out
-    assert "Matched: My Rule" in out
-
-
-def test_rule_test_reports_no_match(tmp_path, monkeypatch, capsys):
-    monkeypatch.chdir(tmp_path)
-    (tmp_path / ".secretshield-rules.toml").write_text(
-        '[[rules]]\nname = "My Rule"\npattern = "AAA_[0-9]{6}"\n'
-    )
-    monkeypatch.setattr("sys.stdin.isatty", lambda: True)
-    monkeypatch.setattr("builtins.input", lambda prompt="": "totally unrelated text")
-
-    exit_code = main(["rule", "test"])
-    assert exit_code == 0
-    out = capsys.readouterr().out
-    assert "No match: My Rule" in out
-
-
-def test_rule_test_never_prints_raw_matched_value(tmp_path, monkeypatch, capsys):
-    monkeypatch.chdir(tmp_path)
-    (tmp_path / ".secretshield-rules.toml").write_text(
-        f'[[rules]]\nname = "My Rule"\npattern = "{SELF_RESEMBLING_PATTERN}"\n'
-    )
-    monkeypatch.setattr("sys.stdin.isatty", lambda: True)
-    monkeypatch.setattr("builtins.input", lambda prompt="": SELF_RESEMBLING_PATTERN)
-
-    main(["rule", "test"])
-    out = capsys.readouterr().out
-    assert "value masked" in out
 
 
 # --- 8: existing suite remains green (spot-checked here too) ---------------

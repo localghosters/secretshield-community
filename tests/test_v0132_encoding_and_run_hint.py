@@ -1,11 +1,9 @@
 """
-Tests for two v0.13.2 fixes:
+Tests for CLI output encoding:
 
 * Output never crashes just because the stream's encoding can't represent the
   check/cross marks (redirected or piped output in a legacy Windows code page
   used to raise UnicodeEncodeError, even for a clean scan).
-* `run` explains, in the standalone build only, why an import failed.
-
 All secrets are fake.
 """
 
@@ -266,37 +264,3 @@ def test_helper_tolerates_streams_that_cannot_be_reconfigured(monkeypatch):
     monkeypatch.setattr(sys, "stdout", Plain())
     monkeypatch.setattr(sys, "stderr", Refuses())
     _tolerate_unencodable_output()  # must not raise
-
-
-# --- `run` hint (standalone build only) ----------------------------------------------------------
-
-
-def _script(tmp_path, body):
-    path = tmp_path / "s.py"
-    path.write_text(body, encoding="utf-8")
-    return str(path)
-
-
-def test_import_failure_gets_a_hint_in_the_standalone_build(tmp_path, monkeypatch, capsys):
-    monkeypatch.setattr(sys, "frozen", True, raising=False)
-    code = main(["run", _script(tmp_path, "import definitely_not_a_module_xyz\n")])
-    err = capsys.readouterr().err
-    assert code == 1
-    assert "script raised an exception" in err
-    assert "locally built standalone SecretShield Community Edition" in err
-    assert "environment that has its dependencies installed" in err
-
-
-def test_no_hint_in_the_normal_python_package(tmp_path, monkeypatch, capsys):
-    monkeypatch.delattr(sys, "frozen", raising=False)
-    code = main(["run", _script(tmp_path, "import definitely_not_a_module_xyz\n")])
-    err = capsys.readouterr().err
-    assert code == 1 and "script raised an exception" in err
-    assert "standalone" not in err
-
-
-def test_other_errors_get_no_hint_even_when_frozen(tmp_path, monkeypatch, capsys):
-    monkeypatch.setattr(sys, "frozen", True, raising=False)
-    code = main(["run", _script(tmp_path, "raise ValueError('boom')\n")])
-    err = capsys.readouterr().err
-    assert code == 1 and "boom" in err and "standalone" not in err

@@ -3,9 +3,9 @@ Command-line interface for secretshield.
 
 Provides:
 
-* ``secretshield run <script.py> [args...]`` -- run a Python script with
+* ``secretshield-community run <script.py> [args...]`` -- run a Python script with
   secretshield protection enabled for stdout/stderr/logging.
-* ``secretshield scan <path>`` -- statically scan a file or a directory
+* ``secretshield-community scan <path>`` -- statically scan a file or a directory
   of text-based project files (Python, HTML, JS/TS, CSS, JSON, YAML,
   shell scripts, and more) for likely secrets, without executing
   anything. This is a static scan, distinct from runtime protection.
@@ -29,7 +29,7 @@ import sys
 from pathlib import Path
 
 from . import __version__, disable, enable, is_enabled
-from .color import green, hyperlink, red, supports_color
+from .color import green, red, supports_color
 from .detector import detect
 from .inline_ignore import filter_inline_ignored
 
@@ -72,19 +72,16 @@ _SKIP_DIR_NAMES = {
 # so without this, .secretshield-rules.toml ends up reporting itself
 # as a finding the moment a rule's pattern looks enough like a real
 # secret -- which defeats the purpose of writing the rule in the first
-# place. secretshield.toml and .secretshieldignore are excluded for
-# the same reason (settings/ignore globs aren't project secrets
-# either), and the baseline file is excluded as a defensive measure:
-# its SHA-256 hex hashes sit safely below the *default* entropy
-# threshold, but a project that lowers entropy_threshold via
-# secretshield.toml could otherwise start flagging its own baseline.
+# place. .secretshieldignore is excluded for the same reason (ignore
+# globs aren't project secrets either), and the baseline file is
+# excluded as a defensive measure: its SHA-256 hex hashes sit safely
+# below the default entropy threshold.
 # --no-ignore re-includes all of these, same as it does for
 # _SKIP_DIR_NAMES; explicitly scanning one of them by path (e.g.
-# `secretshield scan .secretshield-rules.toml`) is unaffected -- this
+# `secretshield-community scan .secretshield-rules.toml`) is unaffected -- this
 # only changes what a directory *walk* picks up by default.
 _SKIP_FILE_NAMES = {
     ".secretshield-rules.toml",
-    "secretshield.toml",
     ".secretshieldignore",
     ".secretshield-baseline.json",
 }
@@ -256,7 +253,7 @@ def _is_placeholder(value: str) -> bool:
 def _cmd_run(args: argparse.Namespace) -> int:
     script_path = Path(args.script)
     if not script_path.is_file():
-        print(f"secretshield: error: no such file: {script_path}", file=sys.stderr)
+        print(f"secretshield-community: error: no such file: {script_path}", file=sys.stderr)
         return 1
 
     # Enable protection for the duration of the script's execution.
@@ -274,19 +271,7 @@ def _cmd_run(args: argparse.Namespace) -> int:
     except SystemExit as exc:
         return int(exc.code) if isinstance(exc.code, int) else 1
     except Exception as exc:  # noqa: BLE001 - surface script errors to the user
-        print(f"secretshield: script raised an exception: {exc}", file=sys.stderr)
-        if isinstance(exc, ImportError) and getattr(sys, "frozen", False):
-            # Only the standalone (PyInstaller) build: it bundles SecretShield's
-            # own runtime, not a full Python environment, so a script's other
-            # imports usually can't be found there.
-            print(
-                "secretshield: note: this is a locally built standalone SecretShield "
-                "Community Edition executable. It bundles only the Python modules "
-                "SecretShield itself needs, so `run` cannot import other packages or "
-                "standard-library modules. Run the script with Python in an environment "
-                "that has its dependencies installed.",
-                file=sys.stderr,
-            )
+        print(f"secretshield-community: script raised an exception: {exc}", file=sys.stderr)
         return 1
     return 0
 
@@ -423,15 +408,14 @@ def _iter_scan_sources(args: argparse.Namespace, target: Path, include_patterns:
     """
     Yield (display_path, text) pairs for whichever scan source mode is
     active. --staged reads actual Git *index* content (correct even
-    under partial staging); --diff and the normal directory walk read
-    current on-disk content. Yields nothing (after printing an error)
-    if --staged/--diff is used outside a Git repository.
+    under partial staging); the normal directory walk reads current
+    on-disk content.
     """
     if getattr(args, "staged", False):
         from .git import get_staged_content, get_staged_files, is_git_repo
 
         if not is_git_repo():
-            print("secretshield: error: not inside a Git repository", file=sys.stderr)
+            print("secretshield-community: error: not inside a Git repository", file=sys.stderr)
             return
         no_ignore = getattr(args, "no_ignore", False)
         for relpath in get_staged_files():
@@ -446,52 +430,12 @@ def _iter_scan_sources(args: argparse.Namespace, target: Path, include_patterns:
             yield relpath, content
         return
 
-    diff_ref = getattr(args, "diff", None)
-    if diff_ref:
-        from .git import get_diff_files, is_git_repo
-
-        if not is_git_repo():
-            print("secretshield: error: not inside a Git repository", file=sys.stderr)
-            return
-        no_ignore = getattr(args, "no_ignore", False)
-        for relpath in get_diff_files(diff_ref):
-            path = Path(relpath)
-            if not no_ignore and _is_secretshield_meta_file(path.name):
-                continue
-            if not _should_scan_file(path, include_patterns, exclude_patterns):
-                continue
-            if not path.exists() or _looks_binary(path):
-                continue
-            yield relpath, _read_text_safe(path)
-        return
-
     for file_path in _iter_scan_files(target, include_patterns, exclude_patterns, args.no_ignore):
         try:
             display_path = str(file_path.relative_to(Path.cwd()))
         except ValueError:
             display_path = str(file_path)
         yield display_path, _read_text_safe(file_path)
-
-
-def _history_sources(history, include_patterns: list, exclude_patterns: list, no_ignore: bool):
-    """Adapt a HistoryScan to the (display_path, text, first_line, commit) shape."""
-    from .history import HistoryError
-
-    def accept(relpath: str) -> bool:
-        path = Path(relpath)
-        # Same rules as the working-tree walk in _iter_scan_files.
-        if not no_ignore and any(part in _SKIP_DIR_NAMES for part in path.parts):
-            return False
-        if not no_ignore and _is_secretshield_meta_file(path.name):
-            return False
-        return _should_scan_file(path, include_patterns, exclude_patterns)
-
-    try:
-        for relpath, text, first_line, commit in history.iter_sources(accept):
-            yield str(Path(relpath)), text, first_line, commit
-    except HistoryError as exc:
-        print(f"secretshield: error: {exc}", file=sys.stderr)
-        history.failed = True
 
 
 def _run_scan(args: argparse.Namespace) -> int:
@@ -503,22 +447,10 @@ def _run_scan(args: argparse.Namespace) -> int:
         write_baseline,
     )
     from .custom_rules import load_custom_rules, scan_text_with_rules
-    from .project_config import load_project_config
-
-    project_cfg = load_project_config()
 
     entropy_threshold = args.entropy_threshold
-    if entropy_threshold is None:
-        entropy_threshold = project_cfg.entropy_threshold
-    if entropy_threshold is None:
-        entropy_threshold = 4.2
-
-    include_patterns = args.include or project_cfg.include_patterns or []
+    include_patterns = args.include or []
     exclude_patterns = list(args.exclude or [])
-    for raw in project_cfg.ignore_paths:
-        # A trailing "/" means "this directory and everything in it" --
-        # translate that into a glob so it matches nested files too.
-        exclude_patterns.append(raw if not raw.endswith("/") else raw + "*")
     from .ignorefile import load_ignore_patterns
 
     exclude_patterns.extend(load_ignore_patterns(Path.cwd()))
@@ -531,8 +463,8 @@ def _run_scan(args: argparse.Namespace) -> int:
     custom_rules, custom_rule_errors = load_custom_rules(Path.cwd())
     if custom_rule_errors:
         print(
-            f"secretshield: warning: {_plural(len(custom_rule_errors), 'invalid custom rule')} "
-            f"in .secretshield-rules.toml -- run `secretshield rules "
+            f"secretshield-community: warning: {_plural(len(custom_rule_errors), 'invalid custom rule')} "
+            f"in .secretshield-rules.toml -- run `ssc rules "
             f"check` for details.",
             file=sys.stderr,
         )
@@ -541,7 +473,7 @@ def _run_scan(args: argparse.Namespace) -> int:
     output_file = getattr(args, "output", None)
     if args.json and cli_format not in (None, "json"):
         print(
-            f"secretshield: error: --json conflicts with --format {cli_format}",
+            f"secretshield-community: error: --json conflicts with --format {cli_format}",
             file=sys.stderr,
         )
         return 2
@@ -549,125 +481,53 @@ def _run_scan(args: argparse.Namespace) -> int:
         report_format = cli_format
     elif args.json:
         report_format = "json"
-    elif project_cfg.output_format in ("json", "sarif"):
-        report_format = project_cfg.output_format
     else:
         report_format = "text"
     json_output = report_format == "json"
-    sarif_output = report_format == "sarif"
 
-    if output_file is not None and report_format == "text":
+    if output_file is not None and not json_output:
         print(
-            "secretshield: error: --output requires --format json or --format sarif",
+            "secretshield-community: error: --output requires JSON output (--json or --format json)",
             file=sys.stderr,
         )
         return 2
-    if cli_format == "sarif" or output_file is not None:
-        for flag in ("fix", "baseline"):
-            if getattr(args, flag, False):
-                print(
-                    f"secretshield: error: --{flag} cannot be combined with "
-                    f"--format sarif or --output",
-                    file=sys.stderr,
-                )
-                return 2
-
-    if getattr(args, "rotate", False):
-        clash = None
-        if getattr(args, "fix", False):
-            clash = "--fix (the rotation assistant already offers Auto-Fix)"
-        elif getattr(args, "baseline", False):
-            clash = "--baseline"
-        elif args.json or cli_format is not None or output_file is not None:
-            clash = "--json, --format or --output"
-        if clash:
-            print(f"secretshield: error: --rotate cannot be combined with {clash}", file=sys.stderr)
-            return 2
-        # The assistant is interactive text; ignore a json/sarif default
-        # that came from secretshield.toml.
-        json_output = sarif_output = False
-
-    history_mode = bool(getattr(args, "history", False))
-    max_commits = getattr(args, "max_commits", None)
-    if max_commits is not None and not history_mode:
-        print("secretshield: error: --max-commits requires --history", file=sys.stderr)
+    if output_file is not None and (args.fix or args.baseline):
+        conflict = "--fix" if args.fix else "--baseline"
+        print(
+            f"secretshield-community: error: {conflict} cannot be combined with --output",
+            file=sys.stderr,
+        )
         return 2
-    if history_mode:
-        clash = None
-        if getattr(args, "staged", False):
-            clash = "--staged"
-        elif getattr(args, "diff", None):
-            clash = "--diff"
-        elif getattr(args, "fix", False):
-            clash = "--fix (a secret in a past commit can't be fixed in place)"
-        elif getattr(args, "baseline", False):
-            clash = "--baseline"
-        elif cli_format == "sarif":
-            clash = "--format sarif (history findings have no file location in the working tree)"
-        if clash:
-            print(f"secretshield: error: --history cannot be combined with {clash}", file=sys.stderr)
-            return 2
-        sarif_output = False  # a sarif default from secretshield.toml doesn't apply here
 
     target = Path(args.path)
-    using_explicit_source = bool(getattr(args, "staged", False) or getattr(args, "diff", None))
-
-    if history_mode:
-        from .git import is_git_repo
-
-        if not is_git_repo():
-            print("secretshield: error: not inside a Git repository", file=sys.stderr)
-            return 2
+    using_explicit_source = bool(getattr(args, "staged", False))
 
     if using_explicit_source:
         from .git import is_git_repo
 
         if not is_git_repo():
-            print("secretshield: error: not inside a Git repository", file=sys.stderr)
+            print("secretshield-community: error: not inside a Git repository", file=sys.stderr)
             return 2
 
-    if not using_explicit_source and not history_mode and not target.exists():
-        print(f"secretshield: error: no such path: {target}", file=sys.stderr)
+    if not using_explicit_source and not target.exists():
+        print(f"secretshield-community: error: no such path: {target}", file=sys.stderr)
         return 1
 
     files_scanned = 0
     all_findings: list[dict] = []  # each: {"file": str, "line": int, "kind": str}
     matches_by_file: dict[str, list] = {}
     matches_with_context: list[tuple[str, int, object]] = []  # (file, line, Match)
-    # Only filled for --format sarif: id(match) -> (startLine, startColumn,
-    # endLine, endColumn). Keeps the tuple shape above (used by baseline
-    # handling) unchanged and costs nothing for text/json scans.
-    sarif_regions: dict[int, tuple[int, int, int, int]] = {}
-    show_progress = _progress_supported() and not (json_output or sarif_output or history_mode)
+    show_progress = _progress_supported() and not json_output
     honor_inline_ignore = not getattr(args, "no_inline_ignore", False)
     inline_ignored = 0
 
-    # --history: the same loop below runs over each historical hunk instead of
-    # each file, so every detector and filter behaves exactly as in a normal scan.
-    history = None
-    history_info: dict[int, str] = {}  # id(match) -> full commit hash
-    also_in: dict[int, int] = {}  # id(match) -> other commits containing it
-    if history_mode:
-        from .history import HistoryScan
-
-        pathspec = None if str(target) in (".", "") else str(target)
-        history = HistoryScan(Path.cwd(), pathspec=pathspec, max_commits=max_commits)
-        sources = _history_sources(history, include_patterns, exclude_patterns, args.no_ignore)
-    else:
-        sources = _iter_scan_sources(args, target, include_patterns, exclude_patterns)
+    sources = _iter_scan_sources(args, target, include_patterns, exclude_patterns)
 
     def make_finding(file: str, line: int, match) -> dict:
-        entry = {"file": file, "line": line, "kind": match.kind}
-        commit = history_info.get(id(match))
-        if commit:
-            entry["commit"] = commit[:8]
-            if id(match) in also_in:
-                entry["also_in_commits"] = also_in[id(match)]
-        return entry
+        return {"file": file, "line": line, "kind": match.kind}
 
     for source in sources:
-        display_path, text = source[0], source[1]
-        line_base = source[2] if len(source) > 2 else 1
+        display_path, text = source
         files_scanned += 1
         _progress_update(show_progress, files_scanned)
 
@@ -678,39 +538,18 @@ def _run_scan(args: argparse.Namespace) -> int:
             ]
             file_matches = file_matches + custom_matches
         if honor_inline_ignore and file_matches:
-            # Applied before everything downstream (baseline, fix, rotate,
-            # JSON/SARIF), so a suppressed finding is simply never seen.
+            # Applied before downstream processing so a suppressed finding
+            # is simply never seen.
             file_matches, suppressed = filter_inline_ignored(text, file_matches)
             inline_ignored += suppressed
         if file_matches:
             matches_by_file[display_path] = file_matches
         for match in file_matches:
-            line_no = _line_number_for_offset(text, match.start) + line_base - 1
-            if history is not None:
-                history_info[id(match)] = source[3]
+            line_no = _line_number_for_offset(text, match.start)
             all_findings.append(make_finding(display_path, line_no, match))
             matches_with_context.append((display_path, line_no, match))
-            if sarif_output:
-                from .sarif import compute_region
-
-                sarif_regions[id(match)] = compute_region(text, match.start, match.end)
 
     _progress_clear(show_progress)
-
-    if history is not None:
-        if history.failed:
-            return 2
-        from .history import dedupe_oldest
-
-        matches_with_context, also_in_found = dedupe_oldest(
-            matches_with_context, history_info, history.rank
-        )
-        also_in.update(also_in_found)
-        matches_with_context.sort(key=lambda item: (item[0], item[1], item[2].kind))
-        matches_by_file = {}
-        for file, _line, m in matches_with_context:
-            matches_by_file.setdefault(file, []).append(m)
-        all_findings = [make_finding(*item) for item in matches_with_context]
 
     project_root = Path.cwd()
 
@@ -736,9 +575,7 @@ def _run_scan(args: argparse.Namespace) -> int:
         return 0
 
     ignored_by_baseline = 0
-    if baseline_exists(project_root) and not (
-        getattr(args, "fix", False) or getattr(args, "rotate", False)
-    ):
+    if baseline_exists(project_root) and not getattr(args, "fix", False):
         known_ids = load_baseline_ids(project_root)
         kept_context = []
         new_matches_by_file: dict[str, list] = {}
@@ -754,31 +591,6 @@ def _run_scan(args: argparse.Namespace) -> int:
         matches_with_context = kept_context
         all_findings = [make_finding(file, line, m) for file, line, m in matches_with_context]
 
-    if getattr(args, "rotate", False):
-        from .rotation import run_rotation
-
-        def _working_tree_sources():
-            # Leftover-copy checks always read the working tree (never the
-            # Git index), project-wide, with the same ignore rules as the scan.
-            tree_args = argparse.Namespace(staged=False, diff=None, no_ignore=args.no_ignore)
-            return _iter_scan_sources(tree_args, Path.cwd(), [], exclude_patterns)
-
-        rotate_findings = matches_with_context
-        if history is not None:
-            rotate_findings = [
-                (f"{file} @ {history_info[id(m)][:8]}", line, m)
-                for file, line, m in matches_with_context
-            ]
-        rotation = run_rotation(
-            project_root,
-            rotate_findings,
-            entropy_threshold=entropy_threshold,
-            custom_rules=custom_rules,
-            iter_sources=_working_tree_sources,
-            allow_autofix=history is None,
-        )
-        return rotation.exit_code
-
     if getattr(args, "fix", False):
         from .autofix import run_autofix
 
@@ -790,31 +602,12 @@ def _run_scan(args: argparse.Namespace) -> int:
         )
         return 1 if summary.fixed < summary.detected else 0
 
-    if sarif_output:
-        return _emit_sarif(
-            matches_with_context,
-            sarif_regions,
-            custom_rules,
-            files_scanned,
-            ignored_by_baseline,
-            output_file,
-        )
-
     if json_output:
-        if history is not None:
-            payload = {
-                "commits_scanned": history.commits_scanned,
-                "matches": all_findings,
-                "secrets_found": len(all_findings),
-            }
-            if history.max_commits_reached:
-                payload["max_commits_reached"] = True
-        else:
-            payload = {
-                "files_scanned": files_scanned,
-                "matches": all_findings,
-                "secrets_found": len(all_findings),
-            }
+        payload = {
+            "files_scanned": files_scanned,
+            "matches": all_findings,
+            "secrets_found": len(all_findings),
+        }
         if ignored_by_baseline:
             payload["ignored_by_baseline"] = ignored_by_baseline
         if inline_ignored:
@@ -837,10 +630,6 @@ def _run_scan(args: argparse.Namespace) -> int:
         print(f"{red(chr(0x2717), use_color)} {finding['file']}:{finding['line']}")
         print(f"  Potential secret: {label}")
         print(f"  Type: {category}")
-        if "commit" in finding:
-            more = finding.get("also_in_commits")
-            suffix = f" (also in {more} other commit(s))" if more else ""
-            print(f"  Commit: {finding['commit']}{suffix}")
         print()
 
     if ignored_by_baseline:
@@ -855,26 +644,11 @@ def _run_scan(args: argparse.Namespace) -> int:
             f"{inline_ignored} finding(s) suppressed by inline ignore comments"
         )
 
-    scanned_label = (
-        _plural(history.commits_scanned, "commit") + " scanned"
-        if history is not None
-        else f"{files_scanned} files scanned"
-    )
-    if history is not None and history.max_commits_reached:
-        print(
-            f"{green(chr(0x2713), use_color)} Stopped after {max_commits} commit(s) "
-            "(--max-commits); older history was not scanned"
-        )
     if all_findings:
-        print(f"{green(chr(0x2713), use_color)} {scanned_label}")
+        print(f"{green(chr(0x2713), use_color)} {files_scanned} files scanned")
         print(f"{red(chr(0x2717), use_color)} {len(all_findings)} potential secret(s) found")
-        if history is not None:
-            print(
-                "\nRemoving a secret from history does not make it safe: revoke it with its "
-                "provider.\nRun `secretshield scan --history --rotate` to be guided through that."
-            )
     else:
-        print(f"{green(chr(0x2713), use_color)} {scanned_label}")
+        print(f"{green(chr(0x2713), use_color)} {files_scanned} files scanned")
         print(f"{green(chr(0x2713), use_color)} No potential secrets found")
 
     exit_code = 1 if all_findings else 0
@@ -894,47 +668,11 @@ def _write_report(output_file: str, content: str, label: str) -> bool:
     except OSError as exc:
         reason = exc.strerror or type(exc).__name__
         print(
-            f"secretshield: error: could not write {label} report to {output_file}: {reason}",
+            f"secretshield-community: error: could not write {label} report to {output_file}: {reason}",
             file=sys.stderr,
         )
         return False
     return True
-
-
-def _emit_sarif(
-    matches_with_context: list,
-    sarif_regions: dict,
-    custom_rules: list,
-    files_scanned: int,
-    ignored_by_baseline: int,
-    output_file: str | None,
-) -> int:
-    """Build and emit the SARIF report from the findings the normal scan
-    pipeline already produced (after ignore rules and baseline filtering).
-    Exit codes match every other format: 1 if findings, else 0; 2 if the
-    report file can't be written."""
-    from .sarif import SarifFinding, build_sarif, dumps
-
-    findings = []
-    for file, line, match in matches_with_context:
-        region = sarif_regions.get(id(match)) or (line, 1, line, 1)
-        findings.append(SarifFinding(file, match.kind, *region))
-
-    log = build_sarif(
-        findings,
-        custom_rule_names=[r.name for r in custom_rules],
-        files_scanned=files_scanned,
-        ignored_by_baseline=ignored_by_baseline,
-    )
-    report = dumps(log)
-
-    if output_file is not None:
-        if not _write_report(output_file, report, "SARIF"):
-            return 2
-        print(f"\u2713 SARIF report written to {output_file} ({len(findings)} finding(s))")
-    else:
-        sys.stdout.write(report)
-    return 1 if findings else 0
 
 
 # --- `scan-staged` command (used by the pre-commit hook) ---------------------
@@ -952,7 +690,7 @@ def _run_scan_staged(args: argparse.Namespace) -> int:
     from .git import get_staged_content, get_staged_files, is_git_repo
 
     if not is_git_repo():
-        print("secretshield: error: not inside a Git repository", file=sys.stderr)
+        print("secretshield-community: error: not inside a Git repository", file=sys.stderr)
         return 2
 
     print("SecretShield: scanning staged files...\n")
@@ -1018,7 +756,7 @@ def _cmd_install_hook(args: argparse.Namespace) -> int:
 
     result = install_hook(force=args.force)
     if result.status == "error":
-        print(f"secretshield: error: {result.message}", file=sys.stderr)
+        print(f"secretshield-community: error: {result.message}", file=sys.stderr)
         return 1
     print(f"{green(chr(0x2713), supports_color(sys.stdout))} {result.message}")
     return 0
@@ -1029,132 +767,13 @@ def _cmd_uninstall_hook(args: argparse.Namespace) -> int:
 
     result = uninstall_hook()
     if result.status == "error":
-        print(f"secretshield: error: {result.message}", file=sys.stderr)
+        print(f"secretshield-community: error: {result.message}", file=sys.stderr)
         return 1
     print(f"{green(chr(0x2713), supports_color(sys.stdout))} {result.message}")
     return 0
 
 
-# --- `github-action` command --------------------------------------------------
-
-
-def _cmd_github_action(args: argparse.Namespace) -> int:
-    from .github import generate_workflow
-
-    written, path = generate_workflow(
-        Path.cwd(), force=args.force, sarif=getattr(args, "sarif", False)
-    )
-    if not written:
-        print(
-            f"secretshield: {path} already exists. Use --force to overwrite.",
-            file=sys.stderr,
-        )
-        return 1
-    print(f"{green(chr(0x2713), supports_color(sys.stdout))} Created {path}")
-    return 0
-
-
-# --- `init` command ------------------------------------------------------
-
-
-def _prompt_yes_no(prompt: str, default: bool = True) -> bool:
-    suffix = "[Y/n]" if default else "[y/N]"
-    answer = input(f"{prompt} {suffix}: ").strip().lower()
-    if not answer:
-        return default
-    return answer in ("y", "yes")
-
-
-def _cmd_init(args: argparse.Namespace) -> int:
-    from .git import install_hook, is_git_repo
-    from .github import generate_workflow
-    from .project_config import find_config_file, render_default_toml
-
-    try:
-        interactive = sys.stdin.isatty()
-    except Exception:
-        interactive = False
-
-    if not interactive:
-        print("secretshield init requires an interactive terminal.")
-        print("No setup was performed.")
-        return 1
-
-    project_root = Path.cwd()
-    is_python_project = any(
-        (project_root / marker).exists()
-        for marker in ("pyproject.toml", "setup.py", "setup.cfg", "requirements.txt")
-    )
-    in_git_repo = is_git_repo()
-
-    use_color = supports_color(sys.stdout)
-    print("SecretShield project setup\n")
-    print(f"{green(chr(0x2713), use_color) if is_python_project else red(chr(0x2717), use_color)} "
-          f"{'Detected Python project' if is_python_project else 'No Python project markers found'}")
-    print(f"{green(chr(0x2713), use_color) if in_git_repo else red(chr(0x2717), use_color)} "
-          f"{'Detected Git repository' if in_git_repo else 'Not a Git repository'}")
-    print()
-
-    want_config = _prompt_yes_no(
-        "Create project configuration (secretshield.toml and .secretshieldignore)?",
-        default=True,
-    )
-    want_hook = False
-    if in_git_repo:
-        want_hook = _prompt_yes_no("Install Git pre-commit hook?", default=True)
-    else:
-        print("(Skipping pre-commit hook -- not a Git repository)")
-    want_actions = _prompt_yes_no("Generate GitHub Actions workflow?", default=True)
-
-    print()
-    if not _prompt_yes_no("Apply this setup?", default=True):
-        print("No changes were made.")
-        return 0
-
-    print()
-    created: list[str] = []
-
-    if want_config:
-        from .ignorefile import create_default_ignore_file
-
-        existing = find_config_file(project_root)
-        if existing is not None:
-            print(f"{green(chr(0x2713), use_color)} secretshield.toml already exists, leaving it unchanged")
-        else:
-            config_path = project_root / "secretshield.toml"
-            config_path.write_text(render_default_toml(), encoding="utf-8")
-            print(f"{green(chr(0x2713), use_color)} Created {config_path.name}")
-            created.append(config_path.name)
-
-        # Same helper `--ignore-file` uses; never overwrites an existing file.
-        ignore_created, ignore_path = create_default_ignore_file(project_root)
-        if ignore_created:
-            print(f"{green(chr(0x2713), use_color)} Created {ignore_path.name}")
-            created.append(ignore_path.name)
-        else:
-            print(f"{green(chr(0x2713), use_color)} {ignore_path.name} already exists, leaving it unchanged")
-
-    if want_hook:
-        result = install_hook()
-        if result.status == "error":
-            print(f"{red(chr(0x2717), use_color)} {result.message}")
-        else:
-            print(f"{green(chr(0x2713), use_color)} {result.message}")
-            created.append("Git pre-commit hook")
-
-    if want_actions:
-        written, path = generate_workflow(project_root)
-        if written:
-            print(f"{green(chr(0x2713), use_color)} Created {path.relative_to(project_root)}")
-            created.append(str(path.relative_to(project_root)))
-        else:
-            print(f"{green(chr(0x2713), use_color)} {path.relative_to(project_root)} already exists, leaving it unchanged")
-
-    print("\nSecretShield is ready.")
-    return 0
-
-
-# --- `rules` / `rule create` commands -----------------------------------
+# --- `rules check` command ------------------------------------------------
 
 
 def _cmd_rules_check(args: argparse.Namespace) -> int:
@@ -1187,241 +806,22 @@ def _cmd_rules_check(args: argparse.Namespace) -> int:
     return 0
 
 
-def _cmd_rules_list(args: argparse.Namespace) -> int:
-    from .custom_rules import load_custom_rules, rules_file_path
-
-    path = rules_file_path(Path.cwd())
-    if not path.exists():
-        print(f"No {path.name} found.")
-        return 0
-
-    rules, errors = load_custom_rules(Path.cwd())
-
-    if not rules and not errors:
-        print("No custom rules defined.")
-        return 0
-
-    if rules:
-        print("SecretShield Custom Rules\n")
-        for i, rule in enumerate(rules, start=1):
-            print(f"{i}. {rule.name}")
-            print(f"   {rule.pattern}")
-
-    if errors:
-        use_color = supports_color(sys.stdout)
-        print(
-            f"\n{red(chr(0x2717), use_color)} {_plural(len(errors), 'rule')} failed to load "
-            f"-- run `secretshield rules check` for details."
-        )
-    return 0
-
-
-def _cmd_rules_no_subcommand(args: argparse.Namespace) -> int:
-    # `secretshield rules` with no further action -> list.
-    return _cmd_rules_list(args)
-
-
-def _cmd_rule_no_subcommand(args: argparse.Namespace) -> int:
-    print("secretshield rule: missing subcommand. Try `secretshield rule create`.", file=sys.stderr)
-    return 1
-
-
-def _cmd_rule_create(args: argparse.Namespace) -> int:
-    import re as _re
-
-    from .custom_rules import append_rule, rules_file_path
-
-    try:
-        interactive = sys.stdin.isatty()
-    except Exception:
-        interactive = False
-
-    if not interactive:
-        print("secretshield rule create requires an interactive terminal.")
-        print("No rule was created.")
-        return 1
-
-    print("SecretShield \u2014 Create custom rule\n")
-
-    name = input("Rule name: ").strip()
-    if not name:
-        print("Rule name cannot be empty. No rule was created.", file=sys.stderr)
-        return 1
-
-    while True:
-        pattern = input("Pattern: ").strip()
-        if not pattern:
-            print("Pattern cannot be empty.", file=sys.stderr)
-            continue
-        try:
-            _re.compile(pattern)
-        except _re.error as exc:
-            print(f"Invalid regular expression: {exc}", file=sys.stderr)
-            print("Please try again.\n")
-            continue
-        break
-
-    path = rules_file_path(Path.cwd())
-    try:
-        append_rule(path, name, pattern)
-    except Exception as exc:
-        print(f"\u2717 Could not write {path.name}: {exc}", file=sys.stderr)
-        return 1
-
-    print(f"{green(chr(0x2713), supports_color(sys.stdout))} Added rule to {path.name}")
-    return 0
-
-
-def _cmd_rule_test(args: argparse.Namespace) -> int:
-    from .custom_rules import load_custom_rules, rules_file_path
-
-    try:
-        interactive = sys.stdin.isatty()
-    except Exception:
-        interactive = False
-
-    if not interactive:
-        print("secretshield rule test requires an interactive terminal.")
-        return 1
-
-    path = rules_file_path(Path.cwd())
-    if not path.exists():
-        print(f"No {path.name} found. Create one with `secretshield rule create`.")
-        return 0
-
-    rules, errors = load_custom_rules(Path.cwd())
-    if errors:
-        print(
-            f"secretshield: warning: {_plural(len(errors), 'invalid custom rule')} "
-            f"skipped -- run `secretshield rules check` for details.",
-            file=sys.stderr,
-        )
-    if not rules:
-        print("No valid custom rules to test.")
-        return 0
-
-    use_color = supports_color(sys.stdout)
-    print("SecretShield \u2014 Test custom rules\n")
-    print(f"Loaded {_plural(len(rules), 'rule')}: {', '.join(r.name for r in rules)}\n")
-
-    sample = input("Text to test: ")
-    if not sample:
-        print("No text entered.")
-        return 0
-
-    print()
-    for rule in rules:
-        m = rule.regex.search(sample)
-        if m:
-            span = m.end() - m.start()
-            print(f"{green(chr(0x2713), use_color)} Matched: {rule.name}")
-            print(f"  at position {m.start()}-{m.end()} ({span} character(s), value masked)")
-        else:
-            print(f"{red(chr(0x2717), use_color)} No match: {rule.name}")
-
-    return 0
-
-
 # --- argparse wiring -----------------------------------------------------
-
-
-CREATOR_MESSAGE = "SecretShield\nCreated by Samarth Chugh (Sam3360)\ngithub.com/Sam3360"
-CREATOR_GITHUB_URL = "https://github.com/Sam3360"
-
-USAGE_URL = "https://github.com/localghosters/secretshield-community/blob/main/USAGE.md"
-
-
-class _CreatorAction(argparse.Action):
-    """Prints creator info and exits -- mirrors argparse's built-in
-    `action="version"` behavior so `--creator` works the same way
-    `--version` does, with no subcommand required.
-
-    The GitHub line is wrapped in a standard OSC 8 terminal hyperlink
-    (so supported terminals can Ctrl+Click it) only when connected to a
-    real terminal; piped/non-interactive output gets the same plain
-    text CREATOR_MESSAGE always had, with no escape codes.
-    """
-
-    def __init__(self, option_strings, dest, nargs=0, **kwargs):
-        super().__init__(option_strings, dest, nargs=nargs, **kwargs)
-
-    def __call__(self, parser, namespace, values, option_string=None):
-        link_text = "github.com/Sam3360"
-        link = hyperlink(link_text, CREATOR_GITHUB_URL, supports_color(sys.stdout))
-        print(f"SecretShield\nCreated by Samarth Chugh (Sam3360)\n{link}")
-        parser.exit()
-
-
-class _UsageAction(argparse.Action):
-    """Prompts, then opens the USAGE.md documentation in the system's
-    default browser on Enter -- never before the user confirms. Ctrl+C
-    and EOF are handled cleanly, with no traceback and no browser
-    launch."""
-
-    def __init__(self, option_strings, dest, nargs=0, **kwargs):
-        super().__init__(option_strings, dest, nargs=nargs, **kwargs)
-
-    def __call__(self, parser, namespace, values, option_string=None):
-        print("SecretShield\n")
-        print("Press Enter to open the USAGE documentation.")
-        print("Ctrl+C to cancel.")
-        try:
-            input()
-        except (KeyboardInterrupt, EOFError):
-            print()
-            parser.exit()
-            return
-        import webbrowser
-
-        webbrowser.open(USAGE_URL)
-        parser.exit()
-
-
-class _IgnoreFileAction(argparse.Action):
-    """Creates a starter .secretshieldignore in the current directory,
-    reusing the same helper `secretshield init` uses -- never
-    overwrites an existing file."""
-
-    def __init__(self, option_strings, dest, nargs=0, **kwargs):
-        super().__init__(option_strings, dest, nargs=nargs, **kwargs)
-
-    def __call__(self, parser, namespace, values, option_string=None):
-        from .ignorefile import create_default_ignore_file
-
-        created, path = create_default_ignore_file(Path.cwd())
-        use_color = supports_color(sys.stdout)
-        if created:
-            print(f"{green(chr(0x2713), use_color)} Created {path.name}")
-        else:
-            print(f"{path.name} already exists.")
-        parser.exit()
 
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        prog="secretshield",
+        prog="secretshield-community",
         description=(
-            "secretshield: detect and redact likely secrets before they "
+            "secretshield-community: detect and redact likely secrets before they "
             "reach Python's terminal output or logging system."
         ),
     )
     parser.add_argument(
-        "--version", action="version", version=f"secretshield {__version__}"
+        "--version",
+        action="version",
+        version=f"secretshield-community {__version__}",
     )
-    parser.add_argument(
-        "--creator", action=_CreatorAction, help="Show who made this and exit."
-    )
-    parser.add_argument(
-        "--usage",
-        action=_UsageAction,
-        help="Open the USAGE.md documentation in your browser (asks for confirmation first).",
-    )
-    parser.add_argument(
-        "--ignore-file",
-        action=_IgnoreFileAction,
-        help="Create a starter .secretshieldignore in the current directory.",
-    )
-
     subparsers = parser.add_subparsers(dest="command")
 
     run_parser = subparsers.add_parser(
@@ -1452,9 +852,8 @@ def build_parser() -> argparse.ArgumentParser:
     scan_parser.add_argument(
         "--entropy-threshold",
         type=float,
-        default=None,
-        help="Shannon entropy threshold for generic secret detection (default: 4.2, "
-        "or the value from secretshield.toml if present).",
+        default=4.2,
+        help="Shannon entropy threshold for generic secret detection (default: 4.2).",
     )
     scan_parser.add_argument(
         "--json",
@@ -1463,12 +862,10 @@ def build_parser() -> argparse.ArgumentParser:
     )
     scan_parser.add_argument(
         "--format",
-        choices=("text", "json", "sarif"),
+        choices=("text", "json"),
         default=None,
         help=(
-            "Report format: text (default), json (same as --json), or sarif "
-            "(SARIF 2.1.0, for GitHub Code Scanning and other SARIF tools). "
-            "Overrides the format set in secretshield.toml."
+            "Report format: text (default) or json (same as --json)."
         ),
     )
     scan_parser.add_argument(
@@ -1476,8 +873,7 @@ def build_parser() -> argparse.ArgumentParser:
         metavar="FILE",
         default=None,
         help=(
-            "Write the json/sarif report to FILE instead of stdout, e.g. "
-            "--format sarif --output secretshield.sarif. Missing parent "
+            "Write the JSON report to FILE instead of stdout. Missing parent "
             "directories are created."
         ),
     )
@@ -1520,41 +916,12 @@ def build_parser() -> argparse.ArgumentParser:
         ),
     )
     scan_parser.add_argument(
-        "--history",
-        action="store_true",
-        help=(
-            "Scan every commit in the repository's Git history (all refs) for "
-            "secrets that were ever added, including ones since deleted from "
-            "the working tree. Reports the commit that introduced each one. "
-            "Local and read-only."
-        ),
-    )
-    scan_parser.add_argument(
-        "--max-commits",
-        type=_positive_int,
-        metavar="N",
-        help="With --history, scan only the N most recent commits.",
-    )
-    scan_parser.add_argument(
         "--fix",
         action="store_true",
         help=(
-            "Interactively offer to move safely-transformable Python "
-            "secrets into a local .env file. Requires an interactive "
-            "terminal; never modifies files in a non-interactive "
-            "environment such as CI."
-        ),
-    )
-    scan_parser.add_argument(
-        "--rotate",
-        action="store_true",
-        help=(
-            "Interactively walk through revoking and replacing each detected "
-            "credential: identifies the likely provider, links its official "
-            "credential-management page, reuses Auto-Fix to replace code "
-            "references, and checks for leftover copies. Makes no network "
-            "requests and never revokes anything itself. Requires an "
-            "interactive terminal."
+            "Experimental: offer to move a simple Python string-literal "
+            "assignment into .env. Requires an interactive terminal; review "
+            "the change yourself."
         ),
     )
     scan_parser.add_argument(
@@ -1564,16 +931,6 @@ def build_parser() -> argparse.ArgumentParser:
             "Scan only Git-staged file contents (the actual index blob, "
             "correct even under partial staging) instead of a path. "
             "Answers: \"would this commit introduce a secret?\""
-        ),
-    )
-    scan_parser.add_argument(
-        "--diff",
-        metavar="REF",
-        default=None,
-        help=(
-            "Scan only files changed relative to REF (e.g. HEAD~1, "
-            "origin/main...HEAD), reading their current on-disk content. "
-            "Answers: \"did my changes introduce a secret?\""
         ),
     )
     scan_parser.add_argument(
@@ -1624,69 +981,16 @@ def build_parser() -> argparse.ArgumentParser:
     )
     uninstall_hook_parser.set_defaults(func=_cmd_uninstall_hook)
 
-    github_action_parser = subparsers.add_parser(
-        "github-action",
-        help="Generate a GitHub Actions workflow that runs SecretShield on push/PR.",
-    )
-    github_action_parser.add_argument(
-        "--force",
-        action="store_true",
-        help="Overwrite an existing workflow file if one is already present.",
-    )
-    github_action_parser.add_argument(
-        "--sarif",
-        action="store_true",
-        help=(
-            "Also upload results to GitHub Code Scanning as SARIF "
-            "(needs security-events: write; private repositories need "
-            "GitHub Code Security)."
-        ),
-    )
-    github_action_parser.set_defaults(func=_cmd_github_action)
-
-    init_parser = subparsers.add_parser(
-        "init",
-        help="Interactive setup: scanning config, Git hook, and GitHub Actions in one step.",
-    )
-    init_parser.set_defaults(func=_cmd_init)
-
     rules_parser = subparsers.add_parser(
-        "rules",
-        help="List or validate .secretshield-rules.toml custom detection rules.",
+        "rules", help="Validate the manually maintained custom rules file."
     )
-    rules_subparsers = rules_parser.add_subparsers(dest="rules_action")
+    rules_subparsers = rules_parser.add_subparsers(dest="rules_action", required=True)
     rules_check_parser = rules_subparsers.add_parser(
         "check", help="Validate .secretshield-rules.toml (TOML syntax, required fields, regex validity)."
     )
     rules_check_parser.set_defaults(func=_cmd_rules_check)
-    rules_parser.set_defaults(func=_cmd_rules_list)
-
-    rule_parser = subparsers.add_parser(
-        "rule", help="Create a custom detection rule."
-    )
-    rule_parser.set_defaults(func=_cmd_rule_no_subcommand)
-    rule_subparsers = rule_parser.add_subparsers(dest="rule_action")
-    rule_create_parser = rule_subparsers.add_parser(
-        "create", help="Interactively create a new rule in .secretshield-rules.toml."
-    )
-    rule_create_parser.set_defaults(func=_cmd_rule_create)
-    rule_test_parser = rule_subparsers.add_parser(
-        "test",
-        help="Interactively test sample text against your custom rules without scanning any file.",
-    )
-    rule_test_parser.set_defaults(func=_cmd_rule_test)
 
     return parser
-
-
-def _positive_int(value: str) -> int:
-    try:
-        number = int(value)
-    except ValueError:
-        raise argparse.ArgumentTypeError(f"{value!r} is not a whole number") from None
-    if number < 1:
-        raise argparse.ArgumentTypeError("must be 1 or more")
-    return number
 
 
 # The marks this CLI prints plus a non-ASCII file-name sample. A stream whose

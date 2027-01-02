@@ -220,8 +220,7 @@ def test_ambiguous_source_left_untouched_by_fixer(tmp_path):
 
 
 def test_unsupported_language_not_modified(tmp_path):
-    # Ruby remains genuinely unsupported for --fix (scan-only) -- unlike
-    # JS/TS, which v0.6.0 added real Auto-Fix support for.
+    # Other source formats remain scan-only.
     rb_file = tmp_path / "app.rb"
     rb_file.write_text(f'API_KEY = "{FAKE_SECRET}"\n')
     matches = detect(rb_file.read_text())
@@ -231,11 +230,9 @@ def test_unsupported_language_not_modified(tmp_path):
     assert rb_file.read_text() == original
 
 
-def test_js_file_with_ambiguous_construct_not_modified(tmp_path):
-    # JS/TS *is* supported now, but an ambiguous construct on a JS file
-    # must still be left untouched, same as Python's ambiguous cases.
+def test_javascript_auto_fix_is_not_supported(tmp_path):
     js_file = tmp_path / "app.js"
-    original = f'const headers = {{Authorization: "Bearer {FAKE_SECRET}"}};\n'
+    original = f'const API_KEY = "{FAKE_SECRET}";\n'
     js_file.write_text(original)
     matches = detect(js_file.read_text())
     summary = run_autofix(tmp_path, {"app.js": matches}, input_func=_scripted_input([]))
@@ -347,114 +344,3 @@ def test_custom_env_var_name_honored(tmp_path):
     )
     assert "MY_CUSTOM_NAME" in (tmp_path / ".env").read_text()
     assert "MY_CUSTOM_NAME" in app.read_text()
-
-
-# --- v0.6.0: JavaScript/TypeScript Auto-Fix, full end-to-end flow -----------
-
-
-def test_js_full_fix_moves_secret_to_env(tmp_path):
-    app = tmp_path / "app.js"
-    app.write_text(f'const API_KEY = "{FAKE_SECRET}";\n')
-    matches = detect(app.read_text())
-
-    summary = run_autofix(tmp_path, {"app.js": matches}, input_func=_scripted_input(["y", ""]))
-    assert summary.fixed == 1
-    content = app.read_text()
-    assert FAKE_SECRET not in content
-    assert 'process.env["API_KEY"]' in content
-    assert FAKE_SECRET in (tmp_path / ".env").read_text()
-
-
-def test_ts_full_fix_adds_non_null_assertion(tmp_path):
-    app = tmp_path / "config.ts"
-    app.write_text(f'export const apiKey: string = "{FAKE_SECRET}";\n')
-    matches = detect(app.read_text())
-
-    run_autofix(tmp_path, {"config.ts": matches}, input_func=_scripted_input(["y", ""]))
-    content = app.read_text()
-    assert FAKE_SECRET not in content
-    assert content.startswith("export const apiKey: string = process.env[")
-    assert content.rstrip().endswith("!;")
-
-
-def test_jsx_and_tsx_extensions_also_supported(tmp_path):
-    for filename, secret in [
-        ("Component.jsx", "jsxFakeSecretAAA111222333444555"),
-        ("Component.tsx", "tsxFakeSecretBBB111222333444555"),
-    ]:
-        f = tmp_path / filename
-        f.write_text(f'const API_KEY = "{secret}";\n')
-        matches = detect(f.read_text())
-        summary = run_autofix(tmp_path, {filename: matches}, input_func=_scripted_input(["y", ""]))
-        assert summary.fixed == 1
-        assert secret not in f.read_text()
-
-
-def test_js_no_import_insertion_needed(tmp_path):
-    # Unlike Python, JS/TS Auto-Fix must never insert an import line --
-    # `process` is a Node.js global, nothing to import.
-    app = tmp_path / "app.js"
-    original_first_line = "// existing top comment"
-    app.write_text(f'{original_first_line}\nconst API_KEY = "{FAKE_SECRET}";\n')
-    matches = detect(app.read_text())
-
-    run_autofix(tmp_path, {"app.js": matches}, input_func=_scripted_input(["y", ""]))
-    content = app.read_text()
-    assert content.startswith(original_first_line)
-    assert "require(" not in content
-    assert "import " not in content
-
-
-def test_js_multiple_secrets_all_processed(tmp_path):
-    app = tmp_path / "app.js"
-    secret2 = "jsSecondFakeSecretZZZ999888777666"
-    app.write_text(f'const API_KEY = "{FAKE_SECRET}";\nconst TOKEN = "{secret2}";\n')
-    matches = detect(app.read_text())
-    assert len(matches) == 2
-
-    summary = run_autofix(
-        tmp_path, {"app.js": matches}, input_func=_scripted_input(["y", "", "y", ""])
-    )
-    assert summary.fixed == 2
-    content = app.read_text()
-    assert FAKE_SECRET not in content
-    assert secret2 not in content
-
-
-def test_js_original_secret_never_printed(tmp_path):
-    app = tmp_path / "app.js"
-    app.write_text(f'const API_KEY = "{FAKE_SECRET}";\n')
-    matches = detect(app.read_text())
-
-    printed = []
-    run_autofix(
-        tmp_path,
-        {"app.js": matches},
-        print_func=printed.append,
-        input_func=_scripted_input(["y", ""]),
-    )
-    assert FAKE_SECRET not in "\n".join(printed)
-
-
-def test_js_and_python_secrets_in_same_run(tmp_path):
-    # A realistic full-stack repo: both languages fixed in one pass.
-    py_file = tmp_path / "app.py"
-    js_file = tmp_path / "app.js"
-    py_secret = "pyMixedRunFakeSecret111222333444"
-    js_secret = "jsMixedRunFakeSecret555666777888"
-    py_file.write_text(f'API_KEY = "{py_secret}"\n')
-    js_file.write_text(f'const API_KEY = "{js_secret}";\n')
-
-    findings = {
-        "app.py": detect(py_file.read_text()),
-        "app.js": detect(js_file.read_text()),
-    }
-    summary = run_autofix(
-        tmp_path, findings, input_func=_scripted_input(["y", "", "y", ""])
-    )
-    assert summary.fixed == 2
-    assert py_secret not in py_file.read_text()
-    assert js_secret not in js_file.read_text()
-    env_content = (tmp_path / ".env").read_text()
-    assert py_secret in env_content
-    assert js_secret in env_content

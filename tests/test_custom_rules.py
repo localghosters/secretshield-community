@@ -8,7 +8,6 @@ All secrets used are fake / non-functional.
 from __future__ import annotations
 
 from secretshield.custom_rules import (
-    append_rule,
     load_custom_rules,
     rules_file_path,
     scan_text_with_rules,
@@ -182,59 +181,3 @@ def test_one_bad_rule_does_not_block_others(tmp_path):
     assert [r.name for r in rules] == ["Good Rule"]
     assert len(errors) == 1
     assert errors[0].name == "Bad Rule"
-
-
-# --- Rule creation -----------------------------------------------------------------
-
-
-def test_append_rule_creates_file_when_missing(tmp_path):
-    path = rules_file_path(tmp_path)
-    assert not path.exists()
-    append_rule(path, "My API Key", "MYAPP_[A-Za-z0-9]{32}")
-    assert path.exists()
-
-
-def test_append_rule_creates_valid_toml(tmp_path):
-    path = rules_file_path(tmp_path)
-    append_rule(path, "My API Key", "MYAPP_[A-Za-z0-9]{32}")
-    rules, errors = load_custom_rules(tmp_path)
-    assert errors == []
-    assert len(rules) == 1
-    assert rules[0].name == "My API Key"
-
-
-def test_append_rule_preserves_existing_rules(tmp_path):
-    path = rules_file_path(tmp_path)
-    append_rule(path, "First Rule", "FIRST_[0-9]{6}")
-    append_rule(path, "Second Rule", "SECOND_[0-9]{6}")
-    rules, errors = load_custom_rules(tmp_path)
-    assert errors == []
-    assert [r.name for r in rules] == ["First Rule", "Second Rule"]
-
-
-def test_append_rule_does_not_overwrite_existing_content(tmp_path):
-    path = rules_file_path(tmp_path)
-    append_rule(path, "First Rule", "FIRST_[0-9]{6}")
-    original = path.read_text()
-    append_rule(path, "Second Rule", "SECOND_[0-9]{6}")
-    updated = path.read_text()
-    assert updated.startswith(original)
-
-
-def test_append_rule_escapes_special_characters(tmp_path):
-    path = rules_file_path(tmp_path)
-    append_rule(path, 'Rule "with" quotes', r'a\b"c')
-    rules, errors = load_custom_rules(tmp_path)
-    assert errors == []
-    assert rules[0].name == 'Rule "with" quotes'
-    assert rules[0].pattern == r'a\b"c'
-
-
-def test_append_rule_never_creates_broken_config(tmp_path):
-    path = rules_file_path(tmp_path)
-    append_rule(path, "Rule One", "ONE_[0-9]{4}")
-    append_rule(path, "Rule Two", "TWO_[0-9]{4}")
-    append_rule(path, "Rule Three", "THREE_[0-9]{4}")
-    rules, errors = load_custom_rules(tmp_path)
-    assert errors == []
-    assert len(rules) == 3

@@ -37,17 +37,16 @@ def test_no_ignore_file_behaves_as_before(tmp_path, monkeypatch):
     assert exit_code == 1
 
 
-def test_secretshieldignore_and_toml_ignore_paths_combine(tmp_path, monkeypatch):
+def test_secretshieldignore_works_with_explicit_excludes(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     (tmp_path / ".secretshieldignore").write_text("vendor/\n")
-    (tmp_path / "secretshield.toml").write_text('[scan.ignore]\npaths = ["docs/"]\n')
     (tmp_path / "vendor").mkdir()
     (tmp_path / "docs").mkdir()
     (tmp_path / "vendor" / "a.py").write_text(f'A = "{FAKE_SECRET}"\n')
     (tmp_path / "docs" / "b.py").write_text(f'B = "{FAKE_SECRET}"\n')
     (tmp_path / "app.py").write_text("print('clean')\n")
 
-    exit_code = main(["scan", "."])
+    exit_code = main(["scan", ".", "--exclude", "docs/*"])
     assert exit_code == 0
 
 

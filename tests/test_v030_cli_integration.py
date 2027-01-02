@@ -1,17 +1,15 @@
 """
-CLI-level integration tests for the v0.3.0 subcommands: `github-action`,
-`install-hook` / `uninstall-hook`, `scan-staged`, and `scan --fix`.
+CLI-level integration tests for local Git hooks, staged scanning, and
+the narrow Python-only Auto-Fix.
 
 These exercise the commands through `main()` / `build_parser()` the way
-a real user invocation would, on top of the lower-level unit tests in
-test_github_action.py, test_git_hooks.py, and test_autofix.py.
+a real user invocation would, on top of the lower-level unit tests in test_git_hooks.py and
+test_autofix.py.
 """
 
 from __future__ import annotations
 
 import subprocess
-
-import pytest
 
 from secretshield.cli import main
 
@@ -22,27 +20,6 @@ def _init_repo(path):
     subprocess.run(["git", "init", "-q"], cwd=path, check=True)
     subprocess.run(["git", "config", "user.email", "t@t.com"], cwd=path, check=True)
     subprocess.run(["git", "config", "user.name", "T"], cwd=path, check=True)
-
-
-def test_github_action_cli(tmp_path, monkeypatch):
-    monkeypatch.chdir(tmp_path)
-    exit_code = main(["github-action"])
-    assert exit_code == 0
-    assert (tmp_path / ".github" / "workflows" / "secretshield.yml").exists()
-
-
-def test_github_action_cli_refuses_overwrite_without_force(tmp_path, monkeypatch, capsys):
-    monkeypatch.chdir(tmp_path)
-    main(["github-action"])
-    exit_code = main(["github-action"])
-    assert exit_code == 1
-
-
-def test_github_action_cli_force_overwrites(tmp_path, monkeypatch):
-    monkeypatch.chdir(tmp_path)
-    main(["github-action"])
-    exit_code = main(["github-action", "--force"])
-    assert exit_code == 0
 
 
 def test_install_hook_cli(tmp_path, monkeypatch):

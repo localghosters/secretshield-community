@@ -40,16 +40,3 @@ def red(text: str, enabled: bool) -> str:
 
 def green(text: str, enabled: bool) -> str:
     return f"{_GREEN}{text}{_RESET}" if enabled else text
-
-
-def hyperlink(text: str, url: str, enabled: bool) -> str:
-    """
-    Wrap `text` in a standard OSC 8 terminal hyperlink escape sequence
-    pointing at `url`, so supported terminals can Ctrl+Click it --
-    while the *visible* text stays exactly `text`. Falls back to plain
-    `text` (no escape codes at all) when `enabled` is False, so
-    terminals that don't understand OSC 8 never see raw escape junk.
-    """
-    if not enabled:
-        return text
-    return f"\033]8;;{url}\033\\{text}\033]8;;\033\\"
