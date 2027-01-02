@@ -15,7 +15,7 @@ intentionally omits several advanced workflows and convenience features. See
 ## Get started
 
 ```bash
-git clone https://github.com/localghosters/secretshield-community.git
+git clone https://github.com/secretshield-ce/secretshield-community.git
 cd secretshield-community
 python3 -m venv .venv
 source .venv/bin/activate

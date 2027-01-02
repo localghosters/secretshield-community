@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from secretshield.detector import _mask_url_identifiers, detect
 
-DOC_URL = "https://github.com/localghosters/secretshield-community/blob/main/USAGE.md"
+DOC_URL = "https://github.com/secretshield-ce/secretshield-community/blob/main/USAGE.md"
 FAKE_HIGH_ENTROPY = "aB3dE5gH7jK9mN1pQ3sT5vX7zA9cE1"
 FAKE_AWS_KEY = "AKIAABCDEFGHIJKLMNOP"
 

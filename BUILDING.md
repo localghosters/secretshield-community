@@ -12,7 +12,7 @@ PyPI release.
 Linux/macOS:
 
 ```bash
-git clone https://github.com/localghosters/secretshield-community.git
+git clone https://github.com/secretshield-ce/secretshield-community.git
 cd secretshield-community
 python3 -m venv .venv
 source .venv/bin/activate
@@ -23,7 +23,7 @@ python -m pip install -e ".[dev]"
 Windows PowerShell:
 
 ```powershell
-git clone https://github.com/localghosters/secretshield-community.git
+git clone https://github.com/secretshield-ce/secretshield-community.git
 cd secretshield-community
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
