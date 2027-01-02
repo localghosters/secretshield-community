@@ -33,9 +33,9 @@ dev = [
 ]
 
 [project.urls]
-Homepage = "https://github.com/localghosters/secretshield-community"
-Repository = "https://github.com/localghosters/secretshield-community"
-Issues = "https://github.com/localghosters/secretshield-community/issues"
+Homepage = "https://github.com/secretshield-ce/secretshield-community"
+Repository = "https://github.com/secretshield-ce/secretshield-community"
+Issues = "https://github.com/secretshield-ce/secretshield-community/issues"
 
 [project.scripts]
 secretshield-community = "secretshield.cli:main"

@@ -39,6 +39,41 @@ def test_python_package_metadata_has_one_cli_and_matching_version():
     assert installed_scripts == project["scripts"]
 
 
+def test_project_urls_use_the_canonical_repository():
+    with (ROOT / "pyproject.toml").open("rb") as file:
+        urls = tomllib.load(file)["project"]["urls"]
+
+    canonical = "https://github.com/secretshield-ce/secretshield-community"
+    assert urls["Homepage"] == canonical
+    assert urls["Repository"] == canonical
+    assert urls["Issues"] == f"{canonical}/issues"
+
+
+def test_repository_text_has_no_legacy_owner_links():
+    legacy_owner = "localghosters" + "/secretshield-community"
+    text_extensions = {
+        ".cfg",
+        ".ini",
+        ".json",
+        ".md",
+        ".py",
+        ".rst",
+        ".toml",
+        ".txt",
+        ".yaml",
+        ".yml",
+    }
+
+    stale_files = []
+    for path in ROOT.rglob("*"):
+        if not path.is_file() or ".git" in path.parts or path.suffix.lower() not in text_extensions:
+            continue
+        if legacy_owner in path.read_text(encoding="utf-8", errors="replace"):
+            stale_files.append(path.relative_to(ROOT).as_posix())
+
+    assert stale_files == []
+
+
 def _installed_command(name):
     scripts = Path(sysconfig.get_path("scripts"))
     candidates = [scripts / name, scripts / f"{name}.exe"]

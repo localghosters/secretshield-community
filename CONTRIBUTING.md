@@ -39,7 +39,7 @@ Search existing issues before opening a new one. Bug reports should include
 the operating system, Python version, reproduction steps, and expected versus
 actual behavior. Remove credentials and private information from logs.
 
-- [Report a bug or propose a change](https://github.com/localghosters/secretshield-community/issues)
+- [Report a bug or propose a change](https://github.com/secretshield-ce/secretshield-community/issues)
 - [Build and test the project](BUILDING.md)
 - [Community Edition scope and roadmap](ROADMAP.md)
 
